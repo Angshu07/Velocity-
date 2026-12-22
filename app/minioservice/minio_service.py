@@ -1,0 +1,90 @@
+from minio import Minio
+import logfire
+
+
+class MinioStorageService:
+    def __init__(self, minio_endpoint: str, user_name: str, password: str):
+        self.minio_client: Minio = Minio(
+            endpoint=minio_endpoint,
+            access_key=user_name,
+            secret_key=password,
+            secure=False
+        )
+        logfire.info("minio connected succesfully")
+        if self.minio_client.bucket_exists(bucket_name="defult"):
+            logfire.info("Bucket defult exists.")
+        else:
+            logfire.warning("Bucket defult does not exist. Creating bucket.")
+            self.minio_client.make_bucket(bucket_name="defult")
+            logfire.info("Bucket created sucessfully.")
+
+    def upload_file(self, file_name, file_data, file_length):
+        """
+        Uploads a file to the specified MinIO bucket.
+
+        :param file_path: Path to the file to be uploaded.
+        :param object_name: Name of the object in the bucket.
+        """
+        try:
+            upload_respones = self.minio_client.put_object(
+                bucket_name="defult",
+                object_name=file_name,
+                data=file_data,
+                length=file_length
+            )
+            logfire.info(f"File {file_name} uploaded to bucket defult.")
+            return upload_respones
+        except Exception as e:
+            logfire.exception(f"Error uploading file: {e}")
+            raise Exception("url can't be genarated")
+
+    def delete_file(self, file_name):
+        """
+        Deletes a file from the specified MinIO bucket.
+
+        :param object_name: Name of the object in the bucket.
+        """
+        try:
+            self.minio_client.remove_object("defult", file_name)
+            print(f"File {file_name} deleted from {"defult"}.")
+        except Exception as e:
+            logfire.exception(f"Error deleting file: {e}")
+            raise Exception("url can't be genarated")
+
+    def get_file_bytes(self, file_name: str) -> bytes:
+        """
+        Retrieves the bytes of a file from the specified MinIO bucket.
+        """
+        response = self.minio_client.get_object(
+            bucket_name="defult",
+            object_name=file_name,
+        )
+        try:
+            logfire.info(
+                "encoded file downloaded sucessfully and ready for futher process")
+            return response.read()
+        except Exception as error:
+            logfire.exception(f"Error reading file bytes: {error}")
+            raise Exception(f"Error while reading file bytes: {error}")
+        finally:
+            response.close()
+            response.release_conn()
+
+
+"""
+    def genarate_presinged_url(self, file_name, expiration_time: int):
+        """
+"Generates a presigned URL for accessing a file in the specified MinIO bucket."
+"""
+        try:
+            url = self.minio_client.presigned_get_object(
+                "defult", object_name=file_name,
+                expires=expiration_time  # URL expiration time in seconds
+            )
+            logfire.info("url genarated succesfully")
+            return url
+        except Exception as e:
+            logfire.exception(f"Error generating presigned URL: {e}")
+            raise Exception("url can't be genarated")
+
+"""

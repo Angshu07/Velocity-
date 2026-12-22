@@ -1,0 +1,7 @@
+minio
+fastapi[standard]
+logfire[fastapi]
+deep-translator
+pyttsx3
+requests
+pydantic-settings
