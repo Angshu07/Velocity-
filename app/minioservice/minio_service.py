@@ -1,3 +1,4 @@
+from datetime import datetime
 from minio import Minio
 import logfire
 
@@ -18,7 +19,7 @@ class MinioStorageService:
             self.minio_client.make_bucket(bucket_name="defult")
             logfire.info("Bucket created sucessfully.")
 
-    def upload_file(self, file_name, file_data, file_length):
+    def upload_file(self, file_name, file_data, file_length, user_id: str):
         """
         Uploads a file to the specified MinIO bucket.
 
@@ -30,7 +31,7 @@ class MinioStorageService:
                 bucket_name="defult",
                 object_name=file_name,
                 data=file_data,
-                length=file_length
+                length=file_length,
             )
             logfire.info(f"File {file_name} uploaded to bucket defult.")
             return upload_respones
@@ -69,6 +70,33 @@ class MinioStorageService:
         finally:
             response.close()
             response.release_conn()
+
+    def upload_file_metadata(self, file_name, file_data, file_length, user_id: str, translated_text: str):
+        """
+        Uploads a file to the specified MinIO bucket.
+
+        :param file_path: Path to the file to be uploaded.
+        :param object_name: Name of the object in the bucket.
+        """
+        try:
+            current_time = datetime.now()
+            upload_respones = self.minio_client.put_object(
+                bucket_name="defult",
+                object_name=file_name,
+                data=file_data,
+                length=file_length,
+                metadata={
+                    "user_id": user_id,
+                    "vidieo_id": file_name,
+                    "translated_text": translated_text,
+                    "timestamp": current_time
+                }
+            )
+            logfire.info(f"File {file_name} uploaded to bucket defult.")
+            return upload_respones
+        except Exception as e:
+            logfire.exception(f"Error uploading file: {e}")
+            raise Exception("url can't be genarated")
 
 
 """
