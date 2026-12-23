@@ -82,11 +82,12 @@ class MinioStorageService:
             current_time = datetime.now()
             upload_respones = self.minio_client.put_object(
                 bucket_name="defult",
-                object_name=file_name,
+                object_name=f"{user_id}/{file_name}",
                 data=file_data,
                 length=file_length,
+                content_type="video/mp4",
                 metadata={
-                    "user_id": user_id,
+                    "user_id": str(user_id),
                     "vidieo_id": file_name,
                     "translated_text": translated_text,
                     "timestamp": current_time
