@@ -26,7 +26,7 @@ language_translater_service = LanguageTranslater()
 
 
 @router.post("vidieo_upload")
-def vidieo_upload(file: UploadFile = File(...)):
+def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
     """
     Endpoint to handle video translation.
 
@@ -37,10 +37,14 @@ def vidieo_upload(file: UploadFile = File(...)):
         file.file.seek(0, 2)
         file_length = file.file.tell()
         file.file.seek(0)
-        respones = minio_service.upload_file(
+        respones = minio_service.upload_file_metadata(
             file_name=file.filename,
             file_data=file.file,
-            file_length=file_length
+            file_length=file_length,
+            user_id=user_identification,
+        )
+        logfire.warning(
+            "the file uploded sucessfully but translation is empty it will take some time to store the translation"
         )
         # has to be deleted only for debugging purpose
         return JSONResponse(
@@ -60,7 +64,7 @@ def vidieo_upload(file: UploadFile = File(...)):
 
 
 @router.post("vidieo_tranlater")
-def vidieo_tranlater(object_name: str, language_to_translate: str):
+def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str):
     """
     Endpoint to translate a video using the Vidieo API.
 
@@ -81,10 +85,10 @@ def vidieo_tranlater(object_name: str, language_to_translate: str):
             video_bytes=vidieo_bytes_output,
             file_name=object_name
         )
-        """translated_respones = language_translater_service.translate(
+        translated_respones = language_translater_service.translate(
             text=string_respones,
             target_lang=language_to_translate
-        )"""
+        )
         return JSONResponse(
             status_code=200,
             content={
@@ -99,12 +103,13 @@ def vidieo_tranlater(object_name: str, language_to_translate: str):
             detail=f"Error while translating video please try again later"
         )
     finally:
-        minio_service.delete_file(
+        minio_service.upload_file_metadata(
+            user_id=user_id,
             file_name=object_name,
-
+            translated_text=translated_respones
         )
-        logfire.warning(
-            f"{object_name} is deleted from the database there is no trace of this in the system"
+        logfire.info(
+            f"vidieo translation completed for object_name: {object_name}, language_to_translate: {language_to_translate}, user_id: {user_id}"
         )
 
 

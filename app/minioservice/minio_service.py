@@ -71,7 +71,7 @@ class MinioStorageService:
             response.close()
             response.release_conn()
 
-    def upload_file_metadata(self, file_name, file_data, file_length, user_id: str, translated_text: str):
+    def upload_file_metadata(self, file_name: str = None, file_data: bytes = None, file_length: int = None, user_id: str = None, translated_text: str = None):
         """
         Uploads a file to the specified MinIO bucket.
 
