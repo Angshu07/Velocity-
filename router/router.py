@@ -25,6 +25,31 @@ voice_tranlater_service = VoiceTranlater()
 language_translater_service = LanguageTranslater()
 
 
+@router.get("get_user_data")
+def get_user_data(user_id: str):
+    """
+    Endpoint to retrieve user data from Supabase.
+
+    :param user_id: The ID of the user to retrieve data for.
+    :return: The user data retrieved from Supabase.
+    """
+    try:
+        respones = minio_service.get_list_object(user_id=user_id)
+        return JSONResponse(
+            status_code=200,
+            content={
+                "message": "User data retrieved successfully",
+                "user_data": str(respones)
+            }
+        )
+    except HTTPException as error:
+        logfire.exceptions(f"Error while retrieving user data: {error}")
+        return JSONResponse(
+            status_code=error.status_code,
+            detail=f"Error while retrieving user data: {error}"
+        )
+
+
 @router.post("vidieo_upload")
 def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
     """
@@ -85,10 +110,10 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             video_bytes=vidieo_bytes_output,
             file_name=object_name
         )
-        translated_respones = language_translater_service.translate(
+        """translated_respones = language_translater_service.translate(
             text=string_respones,
             target_lang=language_to_translate
-        )
+        )"""
         return JSONResponse(
             status_code=200,
             content={
@@ -103,11 +128,11 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             detail=f"Error while translating video please try again later"
         )
     finally:
-        minio_service.upload_file_metadata(
+        """minio_service.upload_file_metadata(
             user_id=user_id,
             file_name=object_name,
             translated_text=translated_respones
-        )
+        )"""
         logfire.info(
             f"vidieo translation completed for object_name: {object_name}, language_to_translate: {language_to_translate}, user_id: {user_id}"
         )
@@ -134,4 +159,33 @@ def voice_tranlater(text: str):
         return JSONResponse(
             status_code=error.status_code,
             detail=f"Error while translating voice: {error}"
+        )
+
+
+@router.post("get_presigned_url")
+def get_presigned_url(object_name: str, expiration_time: int):
+    """
+    Endpoint to generate a presigned URL for accessing a file in the specified MinIO bucket.
+
+    :param object_name: The name of the object in the bucket.
+    :param expiration_time: The expiration time for the presigned URL in seconds.
+    :return: The generated presigned URL.
+    """
+    try:
+        url = minio_service.genarate_presinged_url(
+            file_name=object_name,
+            expiration_time=expiration_time
+        )
+        return JSONResponse(
+            status_code=200,
+            content={
+                "message": "Presigned URL generated successfully",
+                "presigned_url": url
+            }
+        )
+    except HTTPException as error:
+        logfire.exceptions(f"Error while generating presigned URL: {error}")
+        return JSONResponse(
+            status_code=error.status_code,
+            detail=f"Error while generating presigned URL: {error}"
         )

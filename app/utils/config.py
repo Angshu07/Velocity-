@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     MODEL: str
     LOGFIRE_API_KEY: str
     SIGN_SPEAK_URL_ENDPOINT: str
+    SUPERBASE_URL: str
+    SUPERBASE_API_KEY: str
 
 
 settings = Settings()

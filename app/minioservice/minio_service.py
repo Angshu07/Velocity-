@@ -19,7 +19,7 @@ class MinioStorageService:
             self.minio_client.make_bucket(bucket_name="defult")
             logfire.info("Bucket created sucessfully.")
 
-    def upload_file(self, file_name, file_data, file_length, user_id: str):
+    def upload_file(self, file_name, file_data, file_length):
         """
         Uploads a file to the specified MinIO bucket.
 
@@ -99,12 +99,10 @@ class MinioStorageService:
             logfire.exception(f"Error uploading file: {e}")
             raise Exception("url can't be genarated")
 
-
-"""
     def genarate_presinged_url(self, file_name, expiration_time: int):
         """
-"Generates a presigned URL for accessing a file in the specified MinIO bucket."
-"""
+        Generates a presigned URL for accessing a file in the specified MinIO bucket.
+        """
         try:
             url = self.minio_client.presigned_get_object(
                 "defult", object_name=file_name,
@@ -116,4 +114,21 @@ class MinioStorageService:
             logfire.exception(f"Error generating presigned URL: {e}")
             raise Exception("url can't be genarated")
 
-"""
+    def get_list_object(self, user_id: str):
+        """
+        Retrieves a list of objects in the specified MinIO bucket.
+        """
+        try:
+            prefix_foldrer = f"{user_id}/"
+            objects = self.minio_client.list_objects(
+                bucket_name="defult", prefix=prefix_foldrer, recursive=True
+            )
+            for object in objects:
+                metadata = self.minio_client.stat_object(
+                    bucket_name="defult", object_name=object.object_name
+                )
+            logfire.info("List of objects retrieved successfully.")
+            return metadata.metadata
+        except Exception as e:
+            logfire.exception(f"Error retrieving list of objects: {e}")
+            raise Exception("Error retrieving list of objects")
