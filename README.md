@@ -1,116 +1,603 @@
-## User-Requierments:
-- user can upload a vidieo to the website.
-- user can chnage the language at same time while uploading the vidieo.
-- user can lisetn the voice at last or read the processed text what they choose.
+# Velocity — Indian Sign Language Translator
 
-## class:
-- MinioStorageService
-- VidieoTranslater
-- LanguageTranslater
-- VoiceTranlater
+<p align="center">
+  <strong>Breaking communication barriers with AI-powered Indian Sign Language translation.</strong>
+</p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-Backend-blue?logo=python" />
+  <img src="https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi" />
+  <img src="https://img.shields.io/badge/AI-Gemini-4285F4?logo=google" />
+  <img src="https://img.shields.io/badge/Storage-MinIO-C72E49" />
+  <img src="https://img.shields.io/badge/Authentication-Supabase-3ECF8E?logo=supabase" />
+  <img src="https://img.shields.io/badge/TTS-Edge--TTS-orange" />
+</p>
 
-# LanguageTranslater supported tranlation languages : {
-  ['acehnese', 'afrikaans', 'akan', 'albanian', 'amharic', 'antigua and barbuda creole english', 'arabic', 'arabic egyptian', 'aragonese', 'armenian', 'assamese', 'asturian', 'austrian german', 'awadhi', 'ayacucho quechua', 'azerbaijani', 'bahamas creole english', 'bajan', 'balinese', 'balkan gipsy', 'bambara', 'banjar', 'bashkir', 'basque', 'belarusian', 'belgian french', 'bemba', 'bengali', 'bhojpuri', 'bihari', 'bislama', 'borana', 'bosnian', 'bosnian (cyrillic)', 'breton', 'buginese', 'bulgarian', 'burmese', 'catalan', 'catalan valencian', 'cebuano', 'central atlas tamazight', 'central aymara', 'central kanuri (latin script)', 'chadian arabic', 'chamorro', 'cherokee', 'chhattisgarhi', 'chinese simplified', 'chinese trad. (hong kong)', 'chinese traditional', 'chinese traditional macau', 'chittagonian', 'chokwe', 'classical greek', 'comorian ngazidja', 'coptic', 'crimean tatar', 'crioulo upper guinea', 'croatian', 'czech', 'danish', 'dari', 'dimli', 'dutch', 'dyula', 'dzongkha', 'eastern yiddish', 'emakhuwa', 'english', 'english australia', 'english canada', 'english india', 'english ireland', 'english new zealand', 'english singapore', 'english south africa', 'english us', 'esperanto', 'estonian', 'ewe', 'fanagalo', 'faroese', 'fijian', 'filipino', 'finnish', 'flemish', 'fon', 'french', 'french canada', 'french swiss', 'friulian', 'fula', 'galician', 'gamargu', 'garo', 'georgian', 'german', 'gilbertese', 'glavda', 'greek', 'grenadian creole english', 'guarani', 'gujarati', 'guyanese creole english', 'haitian creole french', 'halh mongolian', 'hausa', 'hawaiian', 'hebrew', 'higi', 'hiligaynon', 'hill mari', 'hindi', 'hmong', 'hungarian', 'icelandic', 'igbo ibo', 'igbo ig', 'ilocano', 'indonesian', 'inuktitut greenlandic', 'irish gaelic', 'italian', 'italian swiss', 'jamaican creole english', 'japanese', 'javanese', 'jingpho', "k'iche'", 'kabiyè', 'kabuverdianu', 'kabylian', 'kalenjin', 'kamba', 'kannada', 'kanuri', 'karen', 'kashmiri (devanagari script)', 'kashmiri (arabic script)', 'kazakh', 'khasi', 'khmer', 'kikuyu kik', 'kikuyu ki', 'kimbundu', 'kinyarwanda', 'kirundi', 'kisii', 'kongo', 'konkani', 'korean', 'northern kurdish', 'kurdish sorani', 'kyrgyz', 'lao', 'latgalian', 'latin', 'latvian', 'ligurian', 'limburgish', 'lingala', 'lithuanian', 'lombard', 'luba-kasai', 'luganda', 'luhya', 'luo', 'luxembourgish', 'maa', 'macedonian', 'magahi', 'maithili', 'malagasy', 'malay', 'malayalam', 'maldivian', 'maltese', 'mandara', 'manipuri', 'manx gaelic', 'maori', 'marathi', 'margi', 'mari', 'marshallese', 'mende', 'meru', 'mijikenda', 'minangkabau', 'mizo', 'mongolian', 'montenegrin', 'morisyen', 'moroccan arabic', 'mossi', 'ndau', 'ndebele', 'nepali', 'nigerian fulfulde', 'niuean', 'north azerbaijani', 'sesotho', 'northern uzbek', 'norwegian bokmål', 'norwegian nynorsk', 'nuer', 'nyanja', 'occitan', 'occitan aran', 'odia', 'oriya', 'urdu', 'palauan', 'pali', 'pangasinan', 'papiamentu', 'pashto', 'persian', 'pijin', 'plateau malagasy', 'polish', 'portuguese', 'portuguese brazil', 'potawatomi', 'punjabi', 'punjabi (pakistan)', 'quechua', 'rohingya', 'rohingyalish', 'romanian', 'romansh', 'rundi', 'russian', 'saint lucian creole french', 'samoan', 'sango', 'sanskrit', 'santali', 'sardinian', 'scots gaelic', 'sena', 'serbian cyrillic', 'serbian latin', 'seselwa creole french', 'setswana (south africa)', 'shan', 'shona', 'sicilian', 'silesian', 'sindhi snd', 'sindhi sd', 'sinhala', 'slovak', 'slovenian', 'somali', 'sotho southern', 'south azerbaijani', 'southern pashto', 'southwestern dinka', 'spanish', 'spanish argentina', 'spanish colombia', 'spanish latin america', 'spanish mexico', 'spanish united states', 'sranan tongo', 'standard latvian', 'standard malay', 'sundanese', 'swahili', 'swati', 'swedish', 'swiss german', 'syriac (aramaic)', 'tagalog', 'tahitian', 'tajik', 'tamashek (tuareg)', 'tamasheq', 'tamil india', 'tamil sri lanka', 'taroko', 'tatar', 'telugu', 'tetum', 'thai', 'tibetan', 'tigrinya', 'tok pisin', 'tokelauan', 'tongan', 'tosk albanian', 'tsonga', 'tswa', 'tswana', 'tumbuka', 'turkish', 'turkmen', 'tuvaluan', 'twi', 'udmurt', 'ukrainian', 'uma', 'umbundu', 'uyghur uig', 'uyghur ug', 'uzbek', 'venetian', 'vietnamese', 'vincentian creole english', 'virgin islands creole english', 'wallisian', 'waray (philippines)', 'welsh', 'west central oromo', 'western persian', 'wolof', 'xhosa', 'yiddish', 'yoruba', 'zulu']
+---
 
-  Here is the **complete combined voice list**, grouped by language and country, with voice name, locale, and gender.
+## Overview
 
-## **1. Indian languages**
+**Velocity** is an AI-powered sign-language translation backend designed to convert sign-language video into understandable text and speech.
 
-| Language        | Locale  | Female voice             | Male voice |
-| --------------- | ------- | ------------------------ | ---------- |
-| English (India) | `en-IN` | Neerja, NeerjaExpressive | Prabhat    |
-| Hindi           | `hi-IN` | Swara                    | Madhur     |
-| Bengali (India) | `bn-IN` | Tanishaa                 | Bashkar    |
-| Gujarati        | `gu-IN` | Dhwani                   | Niranjan   |
-| Tamil           | `ta-IN` | Pallavi                  | Valluvar   |
-| Telugu          | `te-IN` | Shruti                   | Mohan      |
-| Kannada         | `kn-IN` | Sapna                    | Gagan      |
-| Malayalam       | `ml-IN` | Sobhana                  | Midhun     |
-| Marathi         | `mr-IN` | Aarohi                   | Manohar    |
-| Urdu (India)    | `ur-IN` | Gul                      | Salman     |
+The project aims to make communication more accessible by allowing users to upload a sign-language video, translate the recognized meaning into their preferred language, and choose whether to read the translated text or listen to its spoken output.
 
-## **2. English voices by country**
+The backend is built with Python and FastAPI, using Gemini for video understanding, MinIO for video storage, Supabase for authentication, and Edge TTS for speech generation.
 
-| Country        | Locale  | Female voice                          | Male voice                                            |
-| -------------- | ------- | ------------------------------------- | ----------------------------------------------------- |
-| United States  | `en-US` | Ava, Emma, Aria, Jenny, Michelle, Ana | Andrew, Brian, Christopher, Eric, Guy, Roger, Steffan |
-| United Kingdom | `en-GB` | Hollie                                | Oliver                                                |
-| Australia      | `en-AU` | Natasha                               | William                                               |
-| Canada         | `en-CA` | Clara                                 | Liam                                                  |
-| Ireland        | `en-IE` | Emily                                 | Connor                                                |
-| New Zealand    | `en-NZ` | Molly                                 | Mitchell                                              |
-| South Africa   | `en-ZA` | Leah                                  | Luke                                                  |
-| Singapore      | `en-SG` | Luna                                  | Wayne                                                 |
-| Hong Kong      | `en-HK` | Yan                                   | Sam                                                   |
-| Philippines    | `en-PH` | Rosa                                  | James                                                 |
-| Nigeria        | `en-NG` | Ezinne                                | Abeo                                                  |
-| Kenya          | `en-KE` | Asilia                                | Chilemba                                              |
+## Key Features
 
-## **3. Other languages**
+- **Video Upload:** Upload sign-language videos through a REST API.
+- **AI Video Understanding:** Process video content using Google's Gemini API.
+- **ISL Translation:** Prompt the AI model to interpret Indian Sign Language and produce English text.
+- **Multilingual Translation:** Translate the recognized text into a selected target language.
+- **Text-to-Speech:** Generate speech audio using Edge TTS.
+- **Audio Streaming:** Return generated audio through a FastAPI streaming response.
+- **Object Storage:** Store user videos and associated metadata using MinIO.
+- **Authentication:** Supabase-based email OTP and token authentication operations.
+- **Presigned URLs:** Generate temporary URLs for accessing stored objects.
+- **Observability:** Application instrumentation using Logfire.
 
-| Language    | Locale                                |
-| ----------- | ------------------------------------- |
-| Afrikaans   | `af-ZA`                               |
-| Albanian    | `sq-AL`                               |
-| Amharic     | `am-ET`                               |
-| Arabic      | Multiple locales                      |
-| Azerbaijani | `az-AZ`                               |
-| Bosnian     | `bs-BA`                               |
-| Bulgarian   | `bg-BG`                               |
-| Burmese     | `my-MM`                               |
-| Catalan     | `ca-ES`                               |
-| Chinese     | `zh-CN`, `zh-HK`, `zh-TW`             |
-| Croatian    | `hr-HR`                               |
-| Czech       | `cs-CZ`                               |
-| Danish      | `da-DK`                               |
-| Dutch       | `nl-NL`, `nl-BE`                      |
-| Estonian    | `et-EE`                               |
-| Filipino    | `fil-PH`                              |
-| Finnish     | `fi-FI`                               |
-| French      | `fr-FR`, `fr-CA`, `fr-BE`, `fr-CH`    |
-| Georgian    | `ka-GE`                               |
-| German      | `de-DE`, `de-AT`, `de-CH`             |
-| Greek       | `el-GR`                               |
-| Hebrew      | `he-IL`                               |
-| Hungarian   | `hu-HU`                               |
-| Icelandic   | `is-IS`                               |
-| Indonesian  | `id-ID`                               |
-| Irish       | `ga-IE`                               |
-| Italian     | `it-IT`                               |
-| Japanese    | `ja-JP`                               |
-| Javanese    | `jv-ID`                               |
-| Kazakh      | `kk-KZ`                               |
-| Khmer       | `km-KH`                               |
-| Korean      | `ko-KR`                               |
-| Lao         | `lo-LA`                               |
-| Latvian     | `lv-LV`                               |
-| Lithuanian  | `lt-LT`                               |
-| Macedonian  | `mk-MK`                               |
-| Malay       | `ms-MY`                               |
-| Maltese     | `mt-MT`                               |
-| Mongolian   | `mn-MN`                               |
-| Nepali      | `ne-NP`                               |
-| Norwegian   | `nb-NO`                               |
-| Pashto      | `ps-AF`                               |
-| Persian     | `fa-IR`                               |
-| Polish      | `pl-PL`                               |
-| Portuguese  | `pt-BR`, `pt-PT`                      |
-| Romanian    | `ro-RO`                               |
-| Russian     | `ru-RU`                               |
-| Serbian     | `sr-RS`                               |
-| Sinhala     | `si-LK`                               |
-| Slovak      | `sk-SK`                               |
-| Slovenian   | `sl-SI`                               |
-| Somali      | `so-SO`                               |
-| Spanish     | `es-ES`, `es-MX`, `es-AR`, and others |
-| Sundanese   | `su-ID`                               |
-| Swahili     | `sw-KE`, `sw-TZ`                      |
-| Swedish     | `sv-SE`                               |
-| Thai        | `th-TH`                               |
-| Turkish     | `tr-TR`                               |
-| Ukrainian   | `uk-UA`                               |
-| Uzbek       | `uz-UZ`                               |
-| Vietnamese  | `vi-VN`                               |
-| Welsh       | `cy-GB`                               |
-| Zulu        | `zu-ZA`                               |
+> **Translation accuracy:** Gemini is a general-purpose multimodal model, not a guarantee of reliable ISL recognition. Translation quality depends on the model, video quality, signing context, and evaluation. Human validation is required before using this as an accessibility-critical service.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Frontend Application] --> B[FastAPI Backend]
+
+    B --> C[Authentication Router]
+    B --> D[Database / Video Router]
+
+    C --> E[Supabase Authentication]
+
+    D --> F[MinIO Storage]
+    D --> G[Gemini Video Translator]
+
+    G --> H[Language Translator]
+    H --> I[Translated Text]
+
+    I --> J[Edge TTS]
+    J --> K[Audio Stream]
+
+    B --> L[Logfire Monitoring]
+```
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Backend development |
+| FastAPI | REST API framework |
+| Uvicorn | ASGI application server |
+| Google Gemini API | Multimodal video understanding |
+| Google Gen AI SDK | Gemini integration |
+| MinIO | Video and object storage |
+| Supabase | User authentication |
+| Deep Translator | Text translation |
+| MyMemory Translator | Translation provider |
+| Edge TTS | Text-to-speech generation |
+| Pydantic Settings | Environment configuration |
+| Logfire | Logging and monitoring |
+| Docker Compose | Local MinIO infrastructure |
+
+## Project Structure
+
+```text
+Velocity-/
+│
+├── api/
+│   └── api.py
+│
+├── app/
+│   │
+│   ├── authentication/
+│   │   └── auth.py
+│   │
+│   ├── languagetranslater/
+│   │   └── language_translater.py
+│   │
+│   ├── minioservice/
+│   │   └── minio_service.py
+│   │
+│   ├── utils/
+│   │   ├── config.py
+│   │   └── helper.py
+│   │
+│   ├── vidieo_translater/
+│   │   ├── llm_translater.py
+│   │   └── vidieo_translaetr.py
+│   │
+│   └── voice_tranlater/
+│       └── voice_translater.py
+│
+├── router/
+│   ├── auth.py
+│   └── database.py
+│
+├── test/
+│   └── test.py
+│
+├── docker-compose.yml
+├── example.env
+├── requierment.txt
+├── main.py
+└── README.md
+```
+
+## How It Works
+
+### 1. User Authentication
+
+The application uses Supabase authentication operations for:
+- Email OTP sign-up initiation.
+- Password-based sign-in.
+- OTP verification service operation.
+- Access-token validation.
+- Token refresh.
+- Sign-out.
+
+The OTP verification service exists, but its HTTP route still needs to be exposed.
+
+### 2. Video Upload
+
+The frontend uploads a video using multipart form data.
+
+The backend:
+1. Receives the uploaded file.
+2. Identifies the user.
+3. Uploads the video to MinIO.
+4. Returns the stored object name.
+
+The current object naming convention is:
+
+```text
+<user_id>/<file_name>
+```
+
+### 3. AI Video Translation
+
+The backend retrieves the uploaded video from MinIO.
+
+The video is:
+1. Read as binary data.
+2. Encoded into Base64.
+3. Sent to the configured Gemini model.
+4. Processed using an ISL-focused translation prompt.
+5. Returned as translated text.
+
+Supported MIME types in the Gemini translator:
+
+- `video/mp4`
+- `video/webm`
+- `video/quicktime`
+
+### 4. Language Translation
+
+The recognized English text can be passed to the language translation service.
+
+The current implementation uses `MyMemoryTranslator` through `deep-translator`.
+
+### 5. Text-to-Speech
+
+The translated text can be converted into audio using Edge TTS.
+
+The backend uses an asynchronous generator to produce audio chunks and returns them through FastAPI's `StreamingResponse`.
+
+The current configured voice is:
+
+```text
+en-US-EmmaMultilingualNeural
+```
+
+## Getting Started
+
+### Prerequisites
+
+Install the following:
+
+- Python
+- uv or pip
+- Docker Desktop / Docker Engine
+- Git
+- Google Gemini API credentials
+- Supabase project credentials
+- Logfire API token (if using Logfire)
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/ssp001/Velocity-.git
+
+cd Velocity-
+
+git switch dev
+```
+
+### 2. Create a Virtual Environment
+
+Using `uv`:
+
+```bash
+uv venv
+```
+
+Activate on Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Activate on Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
+uv pip install -r requierment.txt
+```
+
+**Dependency note:** The authentication source imports Supabase, so ensure the Supabase SDK is installed. The dependency file should explicitly include it. Pydantic `EmailStr` support may also require `email-validator`.
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the project root.
+
+Use `example.env` as a reference.
+
+```env
+# MinIO Configuration
+DATABASE_URL=localhost:9000
+USER_ID=admin
+PASSWORD=your-minio-password
+
+# Supabase Configuration
+SUPERBASE_URL=https://your-project.supabase.co
+SUPERBASE_API_KEY=your-supabase-api-key
+
+# Gemini Configuration
+MODEL_NAME=your-enabled-gemini-model
+GOOGLE_API_KEY=your-google-api-key
+GOOGLE_CLOUD_PROJECT=
+GOOGLE_CLOUD_LOCATION=us-central1
+
+# Logfire
+LOGFIRE_API_KEY=your-logfire-token
+
+# Legacy Sign-Speak Configuration
+SIGN_SPEAK_API_KEY=your-sign-speak-api-key
+MODEL=your-sign-speak-model
+SIGN_SPEAK_URL_ENDPOINT=your-sign-speak-endpoint
+```
+
+**Important:**
+- Replace all placeholder values with your own credentials.
+- Do not commit `.env` to GitHub.
+- `DATABASE_URL` is currently used as the MinIO endpoint, despite its name.
+- The `SUPERBASE_*` spelling is how the current configuration is named.
+- Sign-Speak settings belong to the legacy/alternate provider integration; the current video translation route uses Gemini.
+
+### 5. Start MinIO
+
+The project uses Docker Compose to run MinIO.
+
+```bash
+docker compose up -d
+```
+
+Check the container:
+
+```bash
+docker compose ps
+```
+
+MinIO services:
+
+| Service | URL |
+|---|---|
+| MinIO API | http://localhost:9000 |
+| MinIO Console | http://localhost:9001 |
+
+Development credentials in the committed Compose configuration:
+
+```text
+Username: admin
+Password: admin123
+```
+
+Change these credentials before deploying outside a local development environment.
+
+### 6. Start the FastAPI Server
+
+The FastAPI application object is defined in `api/api.py`.
+
+Run:
+
+```bash
+uvicorn api.api:app --reload --host 127.0.0.1 --port 8000
+```
+
+Or:
+
+```bash
+uv run uvicorn api.api:app --reload
+```
+
+Open the API documentation:
+
+- Swagger UI: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- OpenAPI JSON: http://localhost:8000/openapi.json
+
+Health check:
+
+```http
+GET /
+```
+
+## API Reference
+
+Base URL:
+
+```text
+http://localhost:8000
+```
+
+### Authentication APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/auth/sign_up` | Initiate email OTP sign-up |
+| POST | `/api/v1/auth/sing_in` | Sign in using credentials |
+| GET | `/api/v1/auth/profile` | Retrieve authenticated user profile |
+| POST | `/api/v1/auth/refresh_token` | Refresh authentication tokens |
+| DELETE | `/api/v1/auth/sing_out` | Sign out |
+
+### Video and Database APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/Home/get_user_data` | Retrieve user storage data |
+| POST | `/api/v1/Home/vidieo_upload` | Upload a video |
+| POST | `/api/v1/Home/vidieo_translater` | Translate an uploaded video |
+| POST | `/api/v1/Home/get_presigned_url` | Generate a presigned object URL |
+| POST | `/api/v1/Home/voice_translater` | Generate and stream speech audio |
+
+> Endpoint spellings above match the current source code, including `sing_in` and `vidieo_translater`.
+
+### Video Upload Example
+
+```javascript
+const formData = new FormData();
+
+formData.append("file", videoFile);
+
+const response = await fetch(
+  "http://localhost:8000/api/v1/Home/vidieo_upload?user_identification=USER_ID",
+  {
+    method: "POST",
+    body: formData
+  }
+);
+
+const result = await response.json();
+
+console.log(result);
+```
+
+### Video Translation Example
+
+```javascript
+const params = new URLSearchParams({
+  object_name: "video.mp4",
+  language_to_translate: "hi",
+  user_id: "USER_ID"
+});
+
+const response = await fetch(
+  `http://localhost:8000/api/v1/Home/vidieo_translater?${params}`,
+  {
+    method: "POST"
+  }
+);
+
+const result = await response.json();
+
+console.log(result);
+```
+
+### Text-to-Speech Example
+
+```javascript
+const params = new URLSearchParams({
+  text: "Hello, how are you?"
+});
+
+const response = await fetch(
+  `http://localhost:8000/api/v1/Home/voice_translater?${params}`,
+  {
+    method: "POST"
+  }
+);
+
+if (!response.ok) {
+  throw new Error("Audio generation failed");
+}
+
+const audioBlob = await response.blob();
+
+const audioUrl = URL.createObjectURL(audioBlob);
+
+const audio = new Audio(audioUrl);
+
+await audio.play();
+```
+
+The example buffers the complete response before playback. The backend streams audio chunks, but this frontend example does not provide progressive playback.
+
+## Storage Design
+
+MinIO stores uploaded video objects in the `defult` bucket.
+
+Current object key structure:
+
+```text
+defult/
+  ├── user_id_1/
+  │   ├── video_1.mp4
+  │   └── video_2.mp4
+  │
+  └── user_id_2/
+      └── video_1.mp4
+```
+
+The application also defines metadata fields for:
+- User ID
+- Video ID
+- Translated text
+- Timestamp
+
+**Storage improvement required:** Translation results should be saved under separate object keys instead of replacing the original video object.
+
+## Supported Languages
+
+The language translation module contains a broad list of language names, including:
+
+- English
+- Hindi
+- Bengali
+- Gujarati
+- Tamil
+- Telugu
+- Kannada
+- Malayalam
+- Marathi
+- Urdu
+- Punjabi
+- Nepali
+- French
+- German
+- Spanish
+- Japanese
+- Chinese
+- Arabic
+
+The complete language list is maintained in the project documentation and translation service. Actual availability depends on the translation provider.
+
+## Text-to-Speech Voices
+
+The project README previously documented a voice catalogue for multiple languages and locales.
+
+Examples of Indian voice locales:
+
+| Language | Locale |
+|---|---|
+| English (India) | `en-IN` |
+| Hindi | `hi-IN` |
+| Bengali | `bn-IN` |
+| Gujarati | `gu-IN` |
+| Tamil | `ta-IN` |
+| Telugu | `te-IN` |
+| Kannada | `kn-IN` |
+| Malayalam | `ml-IN` |
+| Marathi | `mr-IN` |
+| Urdu | `ur-IN` |
+
+The current TTS implementation uses a configured Edge TTS voice. The full catalogue is not yet exposed as a selectable API option.
+
+## Testing
+
+Run the existing language translation test:
+
+```bash
+python test/test.py
+```
+
+For API testing, use:
+
+```text
+http://localhost:8000/docs
+```
+
+Recommended test coverage:
+
+- Authentication and OTP verification.
+- Video upload and retrieval.
+- MinIO object permissions.
+- Gemini video processing.
+- Translation language validation.
+- TTS audio chunk generation.
+- Presigned URL generation.
+- Error handling and invalid requests.
+
+## Current Development Limitations
+
+Velocity is an evolving prototype. The following items need attention before production deployment:
+
+- OTP verification needs a dedicated HTTP endpoint.
+- Sign-in request schema needs a password field.
+- File operations need verified user authorization.
+- Translation metadata must not overwrite original video data.
+- MinIO object listing needs a proper list response.
+- TTS stream errors must be handled without yielding exception objects as audio.
+- Gemini model availability and ISL translation accuracy need validation.
+- Upload size, video duration, and file-type restrictions need enforcement.
+- Dependencies should be pinned and missing imports added to the requirements file.
+
+## Security Considerations
+
+Before production deployment:
+
+- Protect all user-specific endpoints with authentication.
+- Derive the user identity from a verified access token.
+- Never trust a frontend-provided user ID as authorization.
+- Keep API keys and secrets outside source control.
+- Use HTTPS and secure storage connections.
+- Validate uploaded files and enforce size limits.
+- Apply rate limiting to expensive AI endpoints.
+- Avoid logging sensitive user content or credentials.
+- Restrict MinIO bucket access.
+- Define user-data retention and deletion policies.
+
+## Roadmap
+
+- [ ] Complete Supabase OTP authentication flow.
+- [ ] Add request and response schemas for all APIs.
+- [ ] Implement secure user-scoped file access.
+- [ ] Fix translation metadata storage.
+- [ ] Improve MinIO object listing.
+- [ ] Add selectable TTS voices and languages.
+- [ ] Improve audio playback integration.
+- [ ] Add automated unit and integration tests.
+- [ ] Add Docker support for the complete backend.
+- [ ] Add CI/CD pipeline.
+- [ ] Evaluate ISL translation quality with a labelled dataset.
+- [ ] Prepare production deployment.
+
+## Contributing
+
+Contributions, bug reports, and feature suggestions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make your changes.
+4. Test your implementation.
+5. Submit a pull request.
+
+```bash
+git checkout -b feature/your-feature-name
+git add .
+git commit -m "feat: add your feature"
+git push origin feature/your-feature-name
+```
+
+## License
+
+Add the project's chosen open-source license before distributing or deploying it publicly.
+
+---
+
+<p align="center">
+  <strong>Velocity — Making communication more accessible through technology.</strong>
+</p>
