@@ -5,3 +5,4 @@ deep-translator
 pyttsx3
 requests
 pydantic-settings
+google-genai

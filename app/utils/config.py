@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     SIGN_SPEAK_URL_ENDPOINT: str
     SUPERBASE_URL: str
     SUPERBASE_API_KEY: str
+    MODEL_NAME: str
+    GOOGLE_CLOUD_PROJECT: str
+    GOOGLE_CLOUD_LOCATION: str
+    GOOGLE_API_KEY: str
 
 
 settings = Settings()

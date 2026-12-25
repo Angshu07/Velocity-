@@ -1,3 +1,4 @@
+import base64
 from fastapi import File, UploadFile
 import logfire
 from fastapi.exceptions import HTTPException
@@ -6,10 +7,12 @@ from fastapi import APIRouter
 from app.minioservice import MinioStorageService
 from app.languagetranslater import LanguageTranslater
 from app.vidieo_translater import VidieoTranslater
+from app.vidieo_translater.llm_translater import GeminiISLTranslator
 from app.voice_tranlater import VoiceTranlater
+import io
 from app.utils import settings
 
-router = APIRouter()
+db_router = APIRouter()
 logfire.configure(
     api_key=settings.LOGFIRE_API_KEY
 )
@@ -21,11 +24,17 @@ minio_service = MinioStorageService(
 vidieo_translater_service = VidieoTranslater(
     api_key=settings.SIGN_SPEAK_API_KEY
 )
+llm_video_translater_service = GeminiISLTranslator(
+    location=settings.GOOGLE_CLOUD_LOCATION,
+    model=settings.MODEL_NAME,
+    project=settings.GOOGLE_CLOUD_PROJECT,
+    api_key=settings.GOOGLE_API_KEY
+)
 voice_tranlater_service = VoiceTranlater()
 language_translater_service = LanguageTranslater()
 
 
-@router.get("get_user_data")
+@db_router.get("/get_user_data")
 def get_user_data(user_id: str):
     """
     Endpoint to retrieve user data from Supabase.
@@ -50,7 +59,7 @@ def get_user_data(user_id: str):
         )
 
 
-@router.post("vidieo_upload")
+@db_router.post("/vidieo_upload")
 def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
     """
     Endpoint to handle video translation.
@@ -88,7 +97,7 @@ def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
         )
 
 
-@router.post("vidieo_tranlater")
+@db_router.post("/vidieo_translater")
 def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str):
     """
     Endpoint to translate a video using the Vidieo API.
@@ -100,20 +109,18 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
     """
     try:
         vidieo_bytes_output = minio_service.get_file_bytes(
-            file_name=object_name
+            file_name=f"{user_id}/{object_name}"
         )
-        string_respones = vidieo_translater_service.translate_vidieo(
-            model=settings.MODEL,
-            time_out=360,
-            api_url_endpoint=settings.SIGN_SPEAK_URL_ENDPOINT,
-            sign_language="ins",
-            video_bytes=vidieo_bytes_output,
-            file_name=object_name
+        video_base64 = base64.b64encode(vidieo_bytes_output).decode("utf-8")
+        string_respones = llm_video_translater_service.translate_video(
+            mime_type="video/mp4",
+            video_base64=video_base64
         )
-        """translated_respones = language_translater_service.translate(
+        translated_respones = language_translater_service.translate(
             text=string_respones,
             target_lang=language_to_translate
-        )"""
+        )
+        print(translated_respones)
         return JSONResponse(
             status_code=200,
             content={
@@ -128,11 +135,13 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             detail=f"Error while translating video please try again later"
         )
     finally:
-        """minio_service.upload_file_metadata(
+        minio_service.upload_file_metadata(
             user_id=user_id,
             file_name=object_name,
-            translated_text=translated_respones
-        )"""
+            translated_text=translated_respones,
+            file_data=io.BytesIO(b""),
+            file_length=0
+        )
         logfire.info(
             f"vidieo translation completed for object_name: {object_name}, language_to_translate: {language_to_translate}, user_id: {user_id}"
         )
@@ -140,16 +149,18 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
 
 # Under development please do not use it for now
 """
+
+
 Dooooooooooo Notttttttttttttt useeeeeeeeeeee
 """
 
 
-@router.post("voice_tranlater")
+@db_router.post("/voice_translater")
 def voice_tranlater(text: str):
     """
     Endpoint to translate voice input.
 
-    :return: The result of the voice translation.
+    : return: The result of the voice translation.
     """
     try:
         respones = voice_tranlater_service.text_to_voicetranlater(text)
@@ -162,14 +173,14 @@ def voice_tranlater(text: str):
         )
 
 
-@router.post("get_presigned_url")
+@db_router.post("/get_presigned_url")
 def get_presigned_url(object_name: str, expiration_time: int):
     """
     Endpoint to generate a presigned URL for accessing a file in the specified MinIO bucket.
 
-    :param object_name: The name of the object in the bucket.
-    :param expiration_time: The expiration time for the presigned URL in seconds.
-    :return: The generated presigned URL.
+    : param object_name: The name of the object in the bucket.
+    : param expiration_time: The expiration time for the presigned URL in seconds.
+    : return: The generated presigned URL.
     """
     try:
         url = minio_service.genarate_presinged_url(

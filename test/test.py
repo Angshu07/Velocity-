@@ -1,5 +1,14 @@
-from deep_translator import GoogleTranslator
+import requests
+from deep_translator import MyMemoryTranslator
+from app.languagetranslater.language_translater import LanguageTranslater
+import logfire
+from app.utils.config import settings
+logfire.configure(api_key=settings.LOGFIRE_API_KEY)
 
-translator = GoogleTranslator(source='auto', target='en')
-respones = translator.get_supported_languages(as_dict=True)
-print(respones)
+
+text = "Hello, how are you doing today?"
+# 'auto' detects the source language; 'hi' translates to Hindi
+translated = MyMemoryTranslator(source='english', target='bengali')
+respones = translated.translate(text)
+
+print(respones)  # Output: नमस्ते, आज आप कैसे हैं?
