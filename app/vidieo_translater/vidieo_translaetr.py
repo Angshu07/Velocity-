@@ -34,7 +34,7 @@ class VidieoTranslater:
             logfire.exception("Can't translate video")
             raise Exception(f"Error while translating video: {error}")
 
-    def translate_vidieo(self, video_bytes: bytes, file_name: str, api_url_endpoint: str, model: str, time_out: int, sign_language: str) -> str:
+    def translate_vidieo(self, video_base64: bytes, api_url_endpoint: str, model: str, time_out: int, sign_language: str) -> str:
         """
         Uploads video bytes directly to Sign-Speak's translation endpoint.
         """
@@ -42,13 +42,13 @@ class VidieoTranslater:
             response = requests.post(
                 url=api_url_endpoint,
                 headers=self.HEADERS,
-                files={
-                    "video": (file_name, video_bytes, "video/mp4")
-                },
-                data={"purpose": "input"},
                 json={
                     "model": model,
-                    "sign_language": f"{sign_language}",
+                    "input": {
+                        "data": video_base64,
+                        "mime_type": "video/mp4"
+                    },
+                    "sign_language": sign_language,
                     "language": "en",
                 },
                 timeout=time_out,
@@ -57,7 +57,7 @@ class VidieoTranslater:
             response.text
             data = response.json()
             logfire.info("Video translated successfully")
-            return str(data)
+            return str(data), response.status_code
 
         except Exception as error:
             logfire.exception(f"Can't translate video: {error}")

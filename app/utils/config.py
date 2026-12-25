@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     MODEL: str
     LOGFIRE_API_KEY: str
     SIGN_SPEAK_URL_ENDPOINT: str
+    SUPERBASE_URL: str
+    SUPERBASE_API_KEY: str
+    MODEL_NAME: str
+    GOOGLE_CLOUD_PROJECT: str
+    GOOGLE_CLOUD_LOCATION: str
+    GOOGLE_API_KEY: str
+    LANDING_PAGE: str
 
 
 settings = Settings()

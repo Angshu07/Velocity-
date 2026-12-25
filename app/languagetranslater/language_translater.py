@@ -1,17 +1,21 @@
-from deep_translator import GoogleTranslator
+import requests
+from deep_translator import MyMemoryTranslator
 import logfire
 
 
 class LanguageTranslater:
 
-    def translate(self, text: str, target_lang: str = 'en', source_lang: str = 'auto'):
+    def translate(self, text: str, target_lang: str = str):
+        """
+        Translates the given text to the specified target language using MyMemoryTranslator.
+        """
         try:
-            translator = GoogleTranslator(
-                source=source_lang, target=target_lang
+            translated = MyMemoryTranslator(
+                source="english",
+                target=target_lang
             )
             logfire.info("language tranlated sucessfully")
-            translator.get_supported_languages(as_dict=True)
-            return translator.translate(text=text)
+            return translated.translate(text=text)
         except Exception as error:
             logfire.exception("Can't tranlate language")
             raise Exception(f"Error while translating text: {error}")
