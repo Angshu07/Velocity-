@@ -156,11 +156,8 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
         )
 
 
-@db_router.post("/voice_translater", methods=["GET", "POST"])
+@db_router.post("/voice_translater")
 async def text_to_speech(text: str):
-    if not text.strip():
-        raise HTTPException(status_code=400, detail="Text cannot be empty")
-
     async def audio_stream():
         async for voice_chunk in voice_tranlater_service.text_to_speach(text=text):
             yield voice_chunk
