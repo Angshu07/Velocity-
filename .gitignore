@@ -1,0 +1,22 @@
+# Environment secrets (never commit confidential values)
+.env
+.env.local
+.env.*.local
+!example.env
+!.env.example
+
+# Reference docs & raw Stitch design exports
+*.pdf
+*.zip
+stitch_ui/
+
+# Python virtual environments & caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Frontend dependencies & build outputs
+node_modules/
+dist/
+.vite/
