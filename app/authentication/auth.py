@@ -19,50 +19,17 @@ class Authentication:
         Signs up a user using Supabase authentication.
         """
         try:
-            self.client.auth.sign_in_with_otp(
+            respones = self.client.auth.sign_up(
                 {
                     "email": user.email_id,
-                    "options": {
-                        "should_create_user": True
-                    }
+                    "password": user.pasword,
                 }
             )
             logfire.info(f"otp send to the user emal address")
-            return user.email_id
+            return respones
         except Exception as error:
             logfire.exception(f"Error while signing up user: {error}")
             raise Exception(f"Error while signing up user: {error}")
-
-    def token_refersher(self, rfresh_token: str):
-        """
-        Refreshes the access token using the provided refresh token.
-        """
-        try:
-            response = self.client.auth.refresh_session(rfresh_token)
-            logfire.info("Token refreshed successfully.")
-            return response
-        except Exception as error:
-            logfire.exception(f"Error while refreshing token: {error}")
-            raise Exception(f"Error while refreshing token: {error}")
-
-    def otp_verfication(self, email: EmailStr = Strict(True), otp: str = Strict(True)):
-        """
-        Verifies the OTP for the currently authenticated user.
-        """
-        try:
-            self.client.auth.verify_otp(
-                {
-                    "email": email,
-                    "token": otp,
-                    "type": "email"
-                }
-            )
-            logfire.info("OTP verified successfully.")
-            session = self.client.auth.get_session()
-            return session
-        except Exception as error:
-            logfire.exception(f"Error while verifying OTP: {error}")
-            raise Exception(f"Error while verifying OTP: {error}")
 
     def singin_user(self, user: UserConfig):
         """

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     GOOGLE_CLOUD_PROJECT: str
     GOOGLE_CLOUD_LOCATION: str
     GOOGLE_API_KEY: str
+    LANDING_PAGE: str
 
 
 settings = Settings()
