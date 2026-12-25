@@ -1,15 +1,18 @@
+from fastapi.responses import StreamingResponse
 import base64
 from fastapi import File, UploadFile
 import logfire
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from fastapi import APIRouter
+from app.voice_tranlater.voice_translater import VoiceTranlater
 from app.minioservice import MinioStorageService
 from app.languagetranslater import LanguageTranslater
 from app.vidieo_translater import VidieoTranslater
 from app.vidieo_translater.llm_translater import GeminiISLTranslator
 from app.voice_tranlater import VoiceTranlater
 import io
+from pydantic import BaseModel
 from app.utils import settings
 
 db_router = APIRouter()
@@ -21,9 +24,17 @@ minio_service = MinioStorageService(
     user_name=settings.USER_ID,
     password=settings.PASSWORD
 )
+
 vidieo_translater_service = VidieoTranslater(
     api_key=settings.SIGN_SPEAK_API_KEY
 )
+
+
+class TTSRequest(BaseModel):
+    text: str
+    voice: str = "en-US-AriaNeural"
+
+
 llm_video_translater_service = GeminiISLTranslator(
     location=settings.GOOGLE_CLOUD_LOCATION,
     model=settings.MODEL_NAME,
@@ -120,21 +131,6 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             text=string_respones,
             target_lang=language_to_translate
         )
-        print(translated_respones)
-        return JSONResponse(
-            status_code=200,
-            content={
-                "message": "vidieo translated  successfully",
-                "upload_response": str(string_respones)
-            }
-        )
-    except HTTPException as error:
-        logfire.exceptions(f"Error while translating video: {error}")
-        return JSONResponse(
-            status_code=error.status_code,
-            detail=f"Error while translating video please try again later"
-        )
-    finally:
         minio_service.upload_file_metadata(
             user_id=user_id,
             file_name=object_name,
@@ -145,32 +141,34 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
         logfire.info(
             f"vidieo translation completed for object_name: {object_name}, language_to_translate: {language_to_translate}, user_id: {user_id}"
         )
-
-
-# Under development please do not use it for now
-"""
-
-
-Dooooooooooo Notttttttttttttt useeeeeeeeeeee
-"""
-
-
-@db_router.post("/voice_translater")
-def voice_tranlater(text: str):
-    """
-    Endpoint to translate voice input.
-
-    : return: The result of the voice translation.
-    """
-    try:
-        respones = voice_tranlater_service.text_to_voicetranlater(text)
-        return respones
+        return JSONResponse(
+            status_code=200,
+            content={
+                "message": "vidieo translated  successfully",
+                "upload_response": str(translated_respones)
+            }
+        )
     except HTTPException as error:
-        logfire.exceptions(f"Error while translating voice: {error}")
+        logfire.exceptions(f"Error while translating video: {error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while translating voice: {error}"
+            detail=f"Error while translating video please try again later"
         )
+
+
+@db_router.post("/voice_translater", methods=["GET", "POST"])
+async def text_to_speech(text: str):
+    if not text.strip():
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    async def audio_stream():
+        async for voice_chunk in voice_tranlater_service.text_to_speach(text=text):
+            yield voice_chunk
+    return StreamingResponse(
+        audio_stream(),
+        media_type="audio/mpeg",
+        headers={"Content-Disposition": "inline; filename=speech.mp3"}
+    )
 
 
 @db_router.post("/get_presigned_url")
