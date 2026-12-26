@@ -12,15 +12,15 @@ class Authentication:
         self.client: Client = create_client(url, key)
         logfire.info("superbase connected succefully")
 
-    def singup_user(self, user: UserConfig):
+    def singup_user(self, email, password):
         """
         Signs up a user using Supabase authentication.
         """
         try:
             respones = self.client.auth.sign_up(
                 {
-                    "email": user.email_id,
-                    "password": user.pasword,
+                    "email": email,
+                    "password": password,
                 }
             )
             logfire.info(f"otp send to the user emal address")
@@ -29,15 +29,15 @@ class Authentication:
             logfire.exception(f"Error while signing up user: {error}")
             raise Exception(f"Error while signing up user")
 
-    def singin_user(self, user: UserConfig):
+    def singin_user(self, email, password):
         """
         Signs up a user using Supabase authentication.
         """
         try:
             auth_respones = self.client.auth.sign_in_with_password(
                 {
-                    "email": user.email_id,
-                    "password": user.password
+                    "email": email,
+                    "password": password
                 }
             )
             logfire.info(f"sing_in sucessfully for a user")
