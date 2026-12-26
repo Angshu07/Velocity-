@@ -1,3 +1,7 @@
+Deployed links:- 
+frontend[ https://velocity-frontend-ashen.vercel.app/ ] 
+Backend:- [https://velocity-backend-sh52.onrender.com]
+
 # Velocity — Indian Sign Language Translator
 
 <p align="center">
