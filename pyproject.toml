@@ -1,0 +1,24 @@
+[project]
+name = "isl-translater"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "deep-translator>=1.11.4",
+    "edge-tts>=7.4.2",
+    "fastapi[standard,standerd]>=0.168.3",
+    "google-genai>=3.12.0",
+    "hmmlearn>=0.3.3",
+    "logfire[fastapi,system-metrics]>=6.3.0",
+    "minio>=7.2.20",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "pydantic-settings>=2.16.4",
+    "pyttsx3>=2.99",
+    "requests>=2.34.2",
+    "scikit-learn>=1.10.0",
+    "scipy>=1.18.1",
+    "streamlit>=1.69.0",
+    "supabase>=2.34.3",
+]
