@@ -179,6 +179,7 @@ export async function translateUploadedVideo(bareObjectName, targetLanguage, use
       data?.translation ||
       data?.text ||
       '',
+    englishText: data?.english_text || '',
   };
 }
 

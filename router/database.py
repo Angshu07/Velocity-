@@ -1,23 +1,22 @@
-from fastapi.responses import StreamingResponse
 import base64
-from fastapi import File, UploadFile
-import logfire
+import io
+import os
+from fastapi import APIRouter, File, Query, UploadFile
 from fastapi.exceptions import HTTPException
-from fastapi.responses import JSONResponse
-from fastapi import APIRouter
-from app.voice_tranlater.voice_translater import VoiceTranlater
-from app.minioservice import MinioStorageService
+from fastapi.responses import JSONResponse, StreamingResponse
+import logfire
+from pydantic import BaseModel
+
 from app.languagetranslater import LanguageTranslater
+from app.minioservice import MinioStorageService
+from app.utils import settings
 from app.vidieo_translater import VidieoTranslater
 from app.vidieo_translater.llm_translater import GeminiISLTranslator
 from app.voice_tranlater import VoiceTranlater
-import io
-from pydantic import BaseModel
-from app.utils import settings
 
 db_router = APIRouter()
 logfire.configure(
-    api_key=settings.LOGFIRE_API_KEY
+    token=settings.LOGFIRE_API_KEY
 )
 minio_service = MinioStorageService(
     minio_endpoint=settings.DATABASE_URL,
@@ -32,7 +31,7 @@ vidieo_translater_service = VidieoTranslater(
 
 class TTSRequest(BaseModel):
     text: str
-    voice: str = "en-US-AriaNeural"
+    voice: str = "en-US-EmmaMultilingualNeural"
 
 
 llm_video_translater_service = GeminiISLTranslator(
@@ -44,14 +43,23 @@ llm_video_translater_service = GeminiISLTranslator(
 voice_tranlater_service = VoiceTranlater()
 language_translater_service = LanguageTranslater()
 
+# Fast in-memory cache of recognized English meaning per (user_id, object_name, size)
+_RECOGNIZED_VIDEO_CACHE: dict[tuple[str, str, int], str] = {}
+
+
+def _detect_video_mime(filename: str) -> str:
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext == ".webm":
+        return "video/webm"
+    if ext in (".mov", ".qt"):
+        return "video/quicktime"
+    return "video/mp4"
+
 
 @db_router.get("/get_user_data")
 def get_user_data(user_id: str):
     """
-    Endpoint to retrieve user data from Supabase.
-
-    :param user_id: The ID of the user to retrieve data for.
-    :return: The user data retrieved from Supabase.
+    Endpoint to retrieve user translation history from MinIO.
     """
     try:
         respones = minio_service.get_list_object(user_id=user_id)
@@ -59,139 +67,199 @@ def get_user_data(user_id: str):
             status_code=200,
             content={
                 "message": "User data retrieved successfully",
-                "user_data": str(respones)
-            }
+                "user_data": respones,
+            },
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while retrieving user data: {error}")
+        logfire.exception(f"Error while retrieving user data: {error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while retrieving user data: {error}"
+            content={"detail": str(error.detail)},
+        )
+    except Exception as error:
+        logfire.exception(f"Error while retrieving user data: {error}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Error while retrieving user data: {error}"},
         )
 
 
 @db_router.post("/vidieo_upload")
-def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
+def vidieo_upload(
+    user_identification: str = Query(default="velocity_user"),
+    file: UploadFile = File(...),
+):
     """
-    Endpoint to handle video translation.
-
-    :param file: The uploaded video file.
-    :return: The result of the video translation.
+    Endpoint to handle video upload to MinIO.
     """
     try:
         file.file.seek(0, 2)
         file_length = file.file.tell()
         file.file.seek(0)
+        mime_type = _detect_video_mime(file.filename)
         respones = minio_service.upload_file_metadata(
             file_name=file.filename,
             file_data=file.file,
             file_length=file_length,
             user_id=user_identification,
+            content_type=mime_type,
         )
-        logfire.warning(
-            "the file uploded sucessfully but translation is empty it will take some time to store the translation"
-        )
-        # has to be deleted only for debugging purpose
         return JSONResponse(
             status_code=200,
             content={
                 "message": "File uploaded successfully",
-                "upload_response": str(respones.object_name)
-            }
+                "upload_response": str(respones.object_name),
+            },
         )
     except HTTPException as error:
-        logfire.exceptions(
-            f"Error while processing video translation: {error}")
+        logfire.exception(f"Error while uploading video: {error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while processing video translation: {error}"
+            content={"detail": str(error.detail)},
+        )
+    except Exception as error:
+        logfire.exception(f"Error while uploading video: {error}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Error while uploading video: {error}"},
         )
 
 
 @db_router.post("/vidieo_translater")
-def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str):
+def vidieo_tranlater(
+    object_name: str,
+    language_to_translate: str,
+    user_id: str,
+):
     """
-    Endpoint to translate a video using the Vidieo API.
-
-    :param vidieo_url: The URL of the video to be translated.
-    :param model: The translation model to be used.
-    :param time_out: The timeout for the translation request.
-    :return: The result of the video translation.
+    Endpoint to translate an uploaded video into the user-selected language.
+    Preserves the original video bytes in MinIO so history & re-translation always work.
     """
     try:
+        clean_object = object_name
+        prefix = f"{user_id}/"
+        if clean_object.startswith(prefix):
+            clean_object = clean_object[len(prefix):]
+
         vidieo_bytes_output = minio_service.get_file_bytes(
-            file_name=f"{user_id}/{object_name}"
+            file_name=f"{user_id}/{clean_object}"
         )
-        video_base64 = base64.b64encode(vidieo_bytes_output).decode("utf-8")
-        string_respones = llm_video_translater_service.translate_video(
-            mime_type="video/mp4",
-            video_base64=video_base64
-        )
-        translated_respones = language_translater_service.translate(
-            text=string_respones,
-            target_lang=language_to_translate
-        )
+        if not vidieo_bytes_output:
+            raise HTTPException(
+                status_code=404,
+                detail="Uploaded video is empty or missing. Please upload the video again.",
+            )
+
+        mime_type = _detect_video_mime(clean_object)
+        cache_key = (user_id, clean_object, len(vidieo_bytes_output))
+
+        if cache_key in _RECOGNIZED_VIDEO_CACHE:
+            english_meaning = _RECOGNIZED_VIDEO_CACHE[cache_key]
+            translated_respones = llm_video_translater_service.translate_text_with_gemini(
+                english_text=english_meaning,
+                target_language=language_to_translate,
+            )
+            if not translated_respones:
+                translated_respones = language_translater_service.translate(
+                    text=english_meaning,
+                    target_lang=language_to_translate,
+                )
+        else:
+            video_base64 = base64.b64encode(vidieo_bytes_output).decode("utf-8")
+            ai_result = llm_video_translater_service.translate_video_multilingual(
+                mime_type=mime_type,
+                video_base64=video_base64,
+                target_language=language_to_translate,
+            )
+            english_meaning = ai_result["english"]
+            translated_respones = ai_result["translated"]
+            if english_meaning:
+                _RECOGNIZED_VIDEO_CACHE[cache_key] = english_meaning
+
+        # Preserve full video bytes while updating Unicode-safe metadata!
         minio_service.upload_file_metadata(
             user_id=user_id,
-            file_name=object_name,
+            file_name=clean_object,
             translated_text=translated_respones,
-            file_data=io.BytesIO(b""),
-            file_length=0
+            file_data=io.BytesIO(vidieo_bytes_output),
+            file_length=len(vidieo_bytes_output),
+            content_type=mime_type,
         )
         logfire.info(
-            f"vidieo translation completed for object_name: {object_name}, language_to_translate: {language_to_translate}, user_id: {user_id}"
+            f"vidieo translation completed for object_name: {clean_object}, language_to_translate: {language_to_translate}, user_id: {user_id}"
         )
         return JSONResponse(
             status_code=200,
             content={
                 "message": "vidieo translated  successfully",
-                "upload_response": str(translated_respones)
-            }
+                "upload_response": str(translated_respones),
+                "english_text": str(english_meaning),
+            },
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while translating video: {error}")
+        logfire.exception(f"Error while translating video: {error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while translating video please try again later"
+            content={"detail": str(error.detail)},
+        )
+    except Exception as error:
+        logfire.exception(f"Error while translating video: {error}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Error while translating video: {error}"},
         )
 
 
 @db_router.post("/voice_translater")
-async def text_to_speech(text: str):
+@db_router.post("/text_to_speech")
+async def text_to_speech(
+    text: str,
+    voice: str = "en-US-EmmaMultilingualNeural",
+):
+    if not text or not text.strip():
+        raise HTTPException(status_code=400, detail="Text is required for speech generation.")
+
     async def audio_stream():
-        async for voice_chunk in voice_tranlater_service.text_to_speach(text=text):
+        async for voice_chunk in voice_tranlater_service.text_to_speach(
+            text=text.strip(),
+            voice=voice,
+        ):
             yield voice_chunk
+
     return StreamingResponse(
         audio_stream(),
         media_type="audio/mpeg",
-        headers={"Content-Disposition": "inline; filename=speech.mp3"}
+        headers={"Content-Disposition": "inline; filename=speech.mp3"},
     )
 
 
 @db_router.post("/get_presigned_url")
-def get_presigned_url(object_name: str, expiration_time: int):
+@db_router.post("/get_presinged_url")
+def get_presigned_url(object_name: str, expiration_time: int = 3600):
     """
-    Endpoint to generate a presigned URL for accessing a file in the specified MinIO bucket.
-
-    : param object_name: The name of the object in the bucket.
-    : param expiration_time: The expiration time for the presigned URL in seconds.
-    : return: The generated presigned URL.
+    Endpoint to generate a presigned URL for accessing a stored video in MinIO.
     """
     try:
         url = minio_service.genarate_presinged_url(
             file_name=object_name,
-            expiration_time=expiration_time
+            expiration_time=expiration_time,
         )
         return JSONResponse(
             status_code=200,
             content={
                 "message": "Presigned URL generated successfully",
-                "presigned_url": url
-            }
+                "presigned_url": url,
+            },
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while generating presigned URL: {error}")
+        logfire.exception(f"Error while generating presigned URL: {error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while generating presigned URL: {error}"
+            content={"detail": str(error.detail)},
+        )
+    except Exception as error:
+        logfire.exception(f"Error while generating presigned URL: {error}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Error while generating presigned URL: {error}"},
         )

@@ -186,6 +186,12 @@ export default function WorkspaceScreen({
         translationStatus: 'done',
         statusDetail: '',
         translatedText: transRes.translatedText || 'No translation text returned.',
+        englishNote:
+          !targetLanguage.toLowerCase().startsWith('english') &&
+          transRes.englishText &&
+          transRes.englishText !== transRes.translatedText
+            ? transRes.englishText
+            : '',
         language: targetLanguage,
         languageLabel: langMeta.shortLabel,
       });
@@ -224,6 +230,12 @@ export default function WorkspaceScreen({
         translationStatus: 'done',
         statusDetail: '',
         translatedText: transRes.translatedText || turn.translatedText,
+        englishNote:
+          !targetLanguage.toLowerCase().startsWith('english') &&
+          transRes.englishText &&
+          transRes.englishText !== transRes.translatedText
+            ? transRes.englishText
+            : '',
         language: targetLanguage,
         languageLabel: langMeta.shortLabel,
       });
@@ -279,8 +291,33 @@ export default function WorkspaceScreen({
     try {
       const res = await getUserData(activeUserId);
       const rawData = res?.user_data;
-      if (rawData && rawData !== 'None') {
-        // Parse backend metadata dict/string if not already in active chat
+      if (Array.isArray(rawData) && rawData.length > 0) {
+        rawData.forEach((item, idx) => {
+          const fileName = item?.vidieo_id || (item?.object_name || '').split('/').pop() || `clip_${idx + 1}.mp4`;
+          const translatedText = item?.translated_text || 'Saved video clip';
+          const alreadyExists = chats.some((c) =>
+            (c.turns || []).some((t) => t.bareObjectName === fileName)
+          );
+          if (!alreadyExists) {
+            onAddTurn(activeChat.id, {
+              id: `turn_hist_${Date.now()}_${idx}`,
+              fileName,
+              fileSize: item?.size ? formatFileSize(item.size) : 'Saved',
+              duration: 'History',
+              videoUrl: '',
+              uploadStatus: 'uploaded',
+              translationStatus: 'done',
+              bareObjectName: fileName,
+              storedPath: item?.object_name || `${activeUserId}/${fileName}`,
+              language: targetLanguage,
+              languageLabel: langMeta.shortLabel,
+              voiceId: selectedVoice,
+              translatedText,
+              createdAt: item?.timestamp || new Date().toISOString(),
+            });
+          }
+        });
+      } else if (rawData && rawData !== 'None' && !Array.isArray(rawData)) {
         const vidMatch = String(rawData).match(/vidieo_id['"]:\s*['"]([^'"]+)['"]/i);
         const txtMatch = String(rawData).match(/translated_text['"]:\s*['"]([^'"]+)['"]/i);
         const fileName = vidMatch?.[1] || 'saved_history_clip.mp4';
