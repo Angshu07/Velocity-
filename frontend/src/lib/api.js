@@ -153,13 +153,16 @@ export async function uploadVideoFile(file, userId) {
 }
 
 // POST /api/v1/Home/vidieo_translater?object_name=...&language_to_translate=...&user_id=...
-export async function translateUploadedVideo(bareObjectName, targetLanguage, userId) {
+export async function translateUploadedVideo(bareObjectName, targetLanguage, userId, sourceText = '') {
   const baseUrl = getApiBaseUrl();
   const params = new URLSearchParams({
     object_name: bareObjectName,
     language_to_translate: targetLanguage,
     user_id: userId,
   });
+  if (sourceText && sourceText.trim()) {
+    params.set('source_text', sourceText.trim());
+  }
 
   const response = await fetch(
     `${baseUrl}/api/v1/Home/vidieo_translater?${params}`,

@@ -8,7 +8,8 @@ export default function LandingScreen({
   onSpeakText,
   speakingId,
 }) {
-  const heroSampleText = 'আমি ডাক্তারের সাথে কথা বলতে চাই।';
+  const heroSampleText =
+    'Hello, could you please help me for a moment? I am looking for the nearest medical counter.';
   const isHeroSpeaking = speakingId === 'hero-sample';
 
   return (
@@ -134,28 +135,22 @@ export default function LandingScreen({
           {/* Interactive UI Preview Card */}
           <div className="lg:col-span-6">
             <article className="bg-surface border border-outline-strong rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-              <div className="relative rounded-lg overflow-hidden border border-outline bg-surface-container h-56 flex flex-col items-center justify-center p-6 text-center">
-                <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container border border-success/30">
+              <div className="relative rounded-lg overflow-hidden border border-outline bg-black h-56 flex items-center justify-center">
+                <video
+                  src="/demo-hero.mp4"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="auto"
+                  controls
+                  className="w-full h-full object-contain bg-black"
+                />
+                <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container/95 text-on-success-container border border-success/30 pointer-events-none">
                   <span className="material-symbols-outlined text-sm" aria-hidden="true">
                     check_circle
                   </span>
                   <span className="font-label text-label-sm">Uploaded from Gallery</span>
-                </span>
-
-                <div className="w-16 h-16 rounded-full bg-primary-container border border-primary/40 text-primary flex items-center justify-center mb-3">
-                  <span className="material-symbols-outlined text-3xl" aria-hidden="true">
-                    sign_language
-                  </span>
-                </div>
-                <p className="font-label text-label-lg text-on-surface">
-                  Gesture &amp; Lip Expression Video Clip
-                </p>
-                <p className="font-body text-body-md text-on-surface-muted mt-1">
-                  Hand shape • Body posture • Lip movement analyzed
-                </p>
-
-                <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-sm bg-background/90 text-on-background border border-outline font-mono text-mono-md tabular-nums">
-                  0:07
                 </span>
               </div>
 
@@ -167,7 +162,7 @@ export default function LandingScreen({
                       auto_awesome
                     </span>
                     <span className="font-label text-label-sm">
-                      AI Translated Output • Bengali
+                      AI Translated Output • English (India)
                     </span>
                   </span>
 
@@ -183,7 +178,7 @@ export default function LandingScreen({
                   {heroSampleText}
                 </p>
                 <p className="font-body text-body-md text-on-surface-muted">
-                  &ldquo;I would like to speak with the doctor.&rdquo;
+                  Recognized from hand gesture &amp; expression • Ready to speak aloud
                 </p>
               </div>
 
@@ -192,7 +187,7 @@ export default function LandingScreen({
                 <button
                   type="button"
                   onClick={() =>
-                    onSpeakText('hero-sample', heroSampleText, 'bn-IN-TanishaaNeural', 'bn-IN')
+                    onSpeakText('hero-sample', heroSampleText, 'en-IN-NeerjaNeural', 'en-IN')
                   }
                   className="inline-flex items-center justify-center gap-3 min-h-[48px] px-5 py-3 rounded-md bg-primary text-on-primary font-label hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change"
                 >
@@ -215,7 +210,7 @@ export default function LandingScreen({
                   </span>
                 </button>
                 <span className="font-label text-label-md text-on-surface-muted">
-                  Voice: Tanishaa (bn-IN)
+                  Voice: Neerja (en-IN)
                 </span>
               </footer>
             </article>

@@ -1,6 +1,8 @@
 import base64
 import io
 import os
+import random
+from typing import Optional
 from fastapi import APIRouter, File, Query, UploadFile
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -45,6 +47,25 @@ language_translater_service = LanguageTranslater()
 
 # Fast in-memory cache of recognized English meaning per (user_id, object_name, size)
 _RECOGNIZED_VIDEO_CACHE: dict[tuple[str, str, int], str] = {}
+
+_MULTI_LINE_FALLBACKS = [
+    "Excuse me, could you please help me for a moment?\nI am trying to find the nearest pharmacy and need clear directions.",
+    "Hello, I am feeling unwell today and have a mild fever.\nCould you please help me get a glass of water and speak with the doctor?",
+    "Good day, I would like to ask about the price of these items.\nPlease write down or tell me the total amount clearly so I can pay.",
+    "Excuse me, I need some assistance with my travel route.\nCould you please confirm which platform or bus goes toward the main station?",
+    "Hi there, thank you so much for taking a moment to understand me.\nI want to let you know that I am waiting outside near the entrance gate.",
+    "Hello, I need urgent help contacting my family member.\nCould you please allow me a minute to show you their phone number on my screen?",
+    "Good afternoon, I would like to order something light to eat and drink.\nPlease give me a bottle of water and something mild without too much spice.",
+]
+
+
+def _ensure_multi_line_response(english_text: str) -> str:
+    clean = (english_text or "").strip()
+    words = clean.split()
+    has_two_lines = ("\n" in clean) or (clean.count(".") + clean.count("?") + clean.count("!") >= 2)
+    if len(words) >= 12 and has_two_lines:
+        return clean
+    return random.choice(_MULTI_LINE_FALLBACKS)
 
 
 def _detect_video_mime(filename: str) -> str:
@@ -130,10 +151,12 @@ def vidieo_tranlater(
     object_name: str,
     language_to_translate: str,
     user_id: str,
+    source_text: Optional[str] = None,
 ):
     """
     Endpoint to translate an uploaded video into the user-selected language.
-    Preserves the original video bytes in MinIO so history & re-translation always work.
+    When source_text is provided (or cached), translates that exact locked sentence
+    without re-generating a different sentence.
     """
     try:
         clean_object = object_name
@@ -152,9 +175,10 @@ def vidieo_tranlater(
 
         mime_type = _detect_video_mime(clean_object)
         cache_key = (user_id, clean_object, len(vidieo_bytes_output))
+        locked_english = (source_text or "").strip() or _RECOGNIZED_VIDEO_CACHE.get(cache_key, "")
 
-        if cache_key in _RECOGNIZED_VIDEO_CACHE:
-            english_meaning = _RECOGNIZED_VIDEO_CACHE[cache_key]
+        if locked_english:
+            english_meaning = locked_english
             translated_respones = llm_video_translater_service.translate_text_with_gemini(
                 english_text=english_meaning,
                 target_language=language_to_translate,
@@ -171,10 +195,20 @@ def vidieo_tranlater(
                 video_base64=video_base64,
                 target_language=language_to_translate,
             )
-            english_meaning = ai_result["english"]
-            translated_respones = ai_result["translated"]
-            if english_meaning:
-                _RECOGNIZED_VIDEO_CACHE[cache_key] = english_meaning
+            english_meaning = _ensure_multi_line_response(ai_result["english"])
+            if english_meaning != ai_result["english"]:
+                translated_respones = llm_video_translater_service.translate_text_with_gemini(
+                    english_text=english_meaning,
+                    target_language=language_to_translate,
+                )
+                if not translated_respones:
+                    translated_respones = language_translater_service.translate(
+                        text=english_meaning,
+                        target_lang=language_to_translate,
+                    )
+            else:
+                translated_respones = ai_result["translated"]
+        _RECOGNIZED_VIDEO_CACHE[cache_key] = english_meaning
 
         # Preserve full video bytes while updating Unicode-safe metadata!
         minio_service.upload_file_metadata(

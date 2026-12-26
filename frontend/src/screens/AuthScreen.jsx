@@ -36,7 +36,7 @@ export default function AuthScreen({ onNavigate, onAuthSuccess }) {
           fullName: fullName.trim() || email.trim().split('@')[0],
           accessToken: res?.access_token || '',
         });
-        onNavigate('workspace');
+        onNavigate('landing');
       } else {
         const res = await signUpUser(email, password);
         const rawUserId =
@@ -44,14 +44,14 @@ export default function AuthScreen({ onNavigate, onAuthSuccess }) {
             ? res.user_id
             : res?.user_id?.user?.id ||
               email.trim().split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '');
-        setStatusMsg(res?.message || 'Account created! Redirecting to Velocity workspace...');
+        setStatusMsg(res?.message || 'Account created! Redirecting to Velocity Home...');
         onAuthSuccess({
           userId: String(rawUserId || 'velocity-user'),
           email: email.trim(),
           fullName: fullName.trim() || email.trim().split('@')[0],
           accessToken: res?.access_token || '',
         });
-        setTimeout(() => onNavigate('workspace'), 600);
+        setTimeout(() => onNavigate('landing'), 600);
       }
     } catch (err) {
       setErrorMsg(err?.message || 'Authentication failed. Check backend connection.');
@@ -70,7 +70,7 @@ export default function AuthScreen({ onNavigate, onAuthSuccess }) {
       fullName: fullName.trim() || 'Velocity User',
       accessToken: '',
     });
-    onNavigate('workspace');
+    onNavigate('landing');
   }
 
   return (

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import IntroScreen from './screens/IntroScreen';
 import LandingScreen from './screens/LandingScreen';
 import AuthScreen from './screens/AuthScreen';
 import WorkspaceScreen from './screens/WorkspaceScreen';
@@ -30,7 +31,7 @@ function createInitialChats() {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState('landing'); // 'landing' | 'auth' | 'workspace' | 'profile'
+  const [screen, setScreen] = useState('intro'); // 'intro' | 'auth' | 'landing' | 'workspace' | 'profile'
 
   const [user, setUser] = useState(() => {
     try {
@@ -47,10 +48,20 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Strip revoked blob URLs from older browser reloads
+          // Strip revoked blob URLs and clear any stale interrupted spinning state on reload
           return parsed.map((c) => ({
             ...c,
-            turns: (c.turns || []).map((t) => ({ ...t, videoUrl: '' })),
+            turns: (c.turns || []).map((t) => ({
+              ...t,
+              videoUrl: '',
+              ...(t.translationStatus === 'translating'
+                ? {
+                    translationStatus: 'error',
+                    uploadStatus: t.uploadStatus === 'uploading' ? 'error' : t.uploadStatus,
+                    errorMessage: 'Previous request was interrupted. Please upload and translate again.',
+                  }
+                : {}),
+            })),
           }));
         }
       }
@@ -257,6 +268,14 @@ export default function App() {
   }
 
   const totalSavedClips = chats.reduce((sum, c) => sum + (c.turns?.length || 0), 0);
+
+  if (screen === 'intro') {
+    return (
+      <IntroScreen
+        onContinue={() => handleNavigate('auth')}
+      />
+    );
+  }
 
   if (screen === 'auth') {
     return (

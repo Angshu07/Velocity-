@@ -1,4 +1,7 @@
 from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
 from urllib.parse import quote, unquote
 from minio import Minio
 import logfire
@@ -6,24 +9,40 @@ import logfire
 
 class MinioStorageService:
     def __init__(self, minio_endpoint: str, user_name: str, password: str):
+        self.local_fallback = False
+        self.local_dir = Path(os.getenv("LOCAL_STORAGE_DIR", "local_storage"))
         self.minio_client: Minio = Minio(
             endpoint=minio_endpoint,
             access_key=user_name,
             secret_key=password,
             secure=False
         )
-        logfire.info("minio connected succesfully")
-        if self.minio_client.bucket_exists(bucket_name="defult"):
-            logfire.info("Bucket defult exists.")
-        else:
-            logfire.warning("Bucket defult does not exist. Creating bucket.")
-            self.minio_client.make_bucket(bucket_name="defult")
-            logfire.info("Bucket created sucessfully.")
+        try:
+            logfire.info("minio connected succesfully")
+            if self.minio_client.bucket_exists(bucket_name="defult"):
+                logfire.info("Bucket defult exists.")
+            else:
+                logfire.warning("Bucket defult does not exist. Creating bucket.")
+                self.minio_client.make_bucket(bucket_name="defult")
+                logfire.info("Bucket created sucessfully.")
+        except Exception as err:
+            # Graceful fallback for cloud deployments (e.g. Render) when local MinIO is not running
+            self.local_fallback = True
+            self.local_dir.mkdir(parents=True, exist_ok=True)
+            logfire.warning(f"MinIO unreachable ({err}); using local_storage fallback")
+
+    def _local_paths(self, object_name: str):
+        safe_rel = object_name.lstrip("/").replace("..", "")
+        data_path = self.local_dir / safe_rel
+        meta_path = self.local_dir / f"{safe_rel}.meta.json"
+        data_path.parent.mkdir(parents=True, exist_ok=True)
+        return data_path, meta_path
 
     def upload_file(self, file_name, file_data, file_length):
-        """
-        Uploads a file to the specified MinIO bucket.
-        """
+        if self.local_fallback:
+            data_path, _ = self._local_paths(file_name)
+            data_path.write_bytes(file_data.read())
+            return type("Obj", (), {"object_name": file_name})()
         try:
             upload_respones = self.minio_client.put_object(
                 bucket_name="defult",
@@ -38,9 +57,11 @@ class MinioStorageService:
             raise RuntimeError(f"Error uploading file: {e}")
 
     def delete_file(self, file_name):
-        """
-        Deletes a file from the specified MinIO bucket.
-        """
+        if self.local_fallback:
+            data_path, meta_path = self._local_paths(file_name)
+            data_path.unlink(missing_ok=True)
+            meta_path.unlink(missing_ok=True)
+            return
         try:
             self.minio_client.remove_object("defult", file_name)
             logfire.info(f"File {file_name} deleted from defult.")
@@ -49,9 +70,9 @@ class MinioStorageService:
             raise RuntimeError(f"Error deleting file: {e}")
 
     def get_file_bytes(self, file_name: str) -> bytes:
-        """
-        Retrieves the bytes of a file from the specified MinIO bucket.
-        """
+        if self.local_fallback:
+            data_path, _ = self._local_paths(file_name)
+            return data_path.read_bytes()
         response = self.minio_client.get_object(
             bucket_name="defult",
             object_name=file_name,
@@ -77,17 +98,35 @@ class MinioStorageService:
         translated_text: str = None,
         content_type: str = "video/mp4",
     ):
-        """
-        Uploads a file and safely encodes Unicode metadata into US-ASCII headers for MinIO.
-        """
+        object_key = f"{user_id}/{file_name}"
+        current_time = datetime.now().isoformat()
+
+        if self.local_fallback:
+            data_path, meta_path = self._local_paths(object_key)
+            raw = file_data.read() if hasattr(file_data, "read") else (file_data or b"")
+            data_path.write_bytes(raw)
+            meta_path.write_text(
+                json.dumps(
+                    {
+                        "user_id": str(user_id or ""),
+                        "vidieo_id": str(file_name or ""),
+                        "translated_text": str(translated_text or ""),
+                        "timestamp": current_time,
+                        "object_name": object_key,
+                        "size": len(raw),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            return type("Obj", (), {"object_name": object_key})()
+
         try:
-            current_time = datetime.now().isoformat()
             safe_file_name = quote(str(file_name or ""), safe="._- ")
             safe_translated = quote(str(translated_text or ""), safe="")
 
             upload_respones = self.minio_client.put_object(
                 bucket_name="defult",
-                object_name=f"{user_id}/{file_name}",
+                object_name=object_key,
                 data=file_data,
                 length=file_length,
                 content_type=content_type or "video/mp4",
@@ -105,9 +144,8 @@ class MinioStorageService:
             raise RuntimeError(f"Error uploading file to MinIO: {e}")
 
     def genarate_presinged_url(self, file_name: str, expiration_time: int):
-        """
-        Generates a presigned URL for accessing a file in the specified MinIO bucket.
-        """
+        if self.local_fallback:
+            return ""
         try:
             seconds = max(60, int(expiration_time))
             url = self.minio_client.presigned_get_object(
@@ -122,9 +160,18 @@ class MinioStorageService:
             raise RuntimeError(f"Presigned URL could not be generated: {e}")
 
     def get_list_object(self, user_id: str):
-        """
-        Retrieves the list of objects and decoded Unicode metadata for a user.
-        """
+        if self.local_fallback:
+            user_dir = self.local_dir / str(user_id)
+            if not user_dir.exists():
+                return []
+            items = []
+            for meta_file in user_dir.rglob("*.meta.json"):
+                try:
+                    items.append(json.loads(meta_file.read_text(encoding="utf-8")))
+                except Exception:
+                    pass
+            return items
+
         try:
             prefix_foldrer = f"{user_id}/"
             objects = self.minio_client.list_objects(

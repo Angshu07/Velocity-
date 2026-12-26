@@ -6,9 +6,7 @@ import {
   getBestVoiceForLanguage,
 } from '../data/languagesAndVoices';
 import {
-  getApiBaseUrl,
   getUserData,
-  setApiBaseUrl,
   signOutUser,
 } from '../lib/api';
 
@@ -29,7 +27,6 @@ export default function ProfileScreen({
     user?.preferredVoice || 'bn-IN-TanishaaNeural'
   );
   const [textSize, setTextSize] = useState(user?.textSize || 'large');
-  const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
   const [savedBanner, setSavedBanner] = useState(false);
   const [remoteStorageSummary, setRemoteStorageSummary] = useState('');
 
@@ -55,7 +52,6 @@ export default function ProfileScreen({
 
   function handleSubmit(e) {
     e.preventDefault();
-    setApiBaseUrl(apiUrl);
     onSaveProfile({
       fullName: fullName.trim() || 'Velocity User',
       email: email.trim() || 'user@velocity.ai',
@@ -239,7 +235,7 @@ export default function ProfileScreen({
             </label>
 
             {/* User ID (MinIO prefix) */}
-            <label className="flex flex-col gap-2">
+            <label className="flex flex-col gap-2 sm:col-span-2">
               <span className="font-label text-label-md text-on-surface">
                 User Storage ID (MinIO Folder Key)
               </span>
@@ -247,20 +243,6 @@ export default function ProfileScreen({
                 type="text"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="min-h-[48px] px-4 py-3 rounded-md bg-surface-container text-on-surface border border-outline-strong focus:border-primary focus:ring-2 focus:ring-primary focus:outline-none font-mono text-mono-md"
-              />
-            </label>
-
-            {/* Backend API URL (Helpful for Phone over Wi-Fi testing) */}
-            <label className="flex flex-col gap-2">
-              <span className="font-label text-label-md text-on-surface">
-                FastAPI Backend URL
-              </span>
-              <input
-                type="url"
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                placeholder="http://localhost:8000"
                 className="min-h-[48px] px-4 py-3 rounded-md bg-surface-container text-on-surface border border-outline-strong focus:border-primary focus:ring-2 focus:ring-primary focus:outline-none font-mono text-mono-md"
               />
             </label>

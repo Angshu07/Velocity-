@@ -1,6 +1,8 @@
 import base64
 import binascii
+import io
 import json
+import time
 
 from google import genai
 from google.genai import types
@@ -34,27 +36,47 @@ class GeminiISLTranslator:
 
     def _candidate_models(self):
         models = []
-        for m in (
-            "gemini-3.6-flash",
-            "gemini-3.5-flash",
-            self.model,
-            "gemini-3.5-flash-lite",
-            "gemini-4-helium",
-        ):
+        for m in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"):
             if m and m not in models:
                 models.append(m)
         return models
 
     def _build_gen_config(self, candidate: str, json_mode: bool = False):
         kwargs = {
-            "temperature": 0.1,
+            "temperature": 0.55,
             "media_resolution": types.MediaResolution.MEDIA_RESOLUTION_LOW,
         }
         if json_mode:
             kwargs["response_mime_type"] = "application/json"
-        if any(k in candidate.lower() for k in ("helium", "carbon", "neon", "hydrogen")):
-            kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="LOW")
         return types.GenerateContentConfig(**kwargs)
+
+    def _prepare_video_part(self, video_bytes: bytes, mime_type: str):
+        """
+        For larger phone videos (> 3 MB), upload via Gemini Files API for fast processing
+        instead of slow Base64-in-JSON inline payloads.
+        """
+        if len(video_bytes) > 3 * 1024 * 1024:
+            try:
+                uploaded = self.client.files.upload(
+                    file=io.BytesIO(video_bytes),
+                    config=types.UploadFileConfig(mime_type=mime_type),
+                )
+                # Wait briefly if Gemini is still indexing the uploaded video
+                for _ in range(15):
+                    state_name = getattr(getattr(uploaded, "state", None), "name", "")
+                    if state_name != "PROCESSING":
+                        break
+                    time.sleep(1.0)
+                    uploaded = self.client.files.get(name=uploaded.name)
+                if getattr(getattr(uploaded, "state", None), "name", "") == "ACTIVE" or getattr(uploaded, "uri", None):
+                    return uploaded
+            except Exception as err:
+                logfire.warning(f"Gemini Files API upload failed, falling back to inline bytes: {err}")
+
+        return types.Part.from_bytes(
+            data=video_bytes,
+            mime_type=mime_type,
+        )
 
     def translate_text_with_gemini(self, english_text: str, target_language: str) -> str:
         """
@@ -106,29 +128,19 @@ class GeminiISLTranslator:
             if mime_type not in ("video/mp4", "video/webm", "video/quicktime"):
                 mime_type = "video/mp4"
 
-            video_part = types.Part.from_bytes(
-                data=video_bytes,
-                mime_type=mime_type,
-            )
-
+            video_part = self._prepare_video_part(video_bytes, mime_type)
             target = (target_language or "english").strip()
 
-            prompt = f"""You are Velocity, an expert Indian Sign Language (ISL) and non-verbal assistive communication translator.
+            prompt = f"""You are Velocity, an assistive communication translator for non-verbal and speech-impaired users.
 
-Carefully analyze the full temporal sequence of the video from start to finish (do not judge from a single static frame—track how the hands, face, and lips move over time) to decode what the person is communicating.
+Watch the ENTIRE video carefully (hand gestures, facial expressions, posture, and lip movements) and express what the person is trying to communicate as a natural, clear, multi-sentence message.
 
-Analyze all visual cues together:
-1. Indian Sign Language (ISL) signs — track start position, motion trajectory, two-handed vs one-handed interaction, and final hand shape for greetings, everyday phrases, questions, feelings, foods, animals, and objects.
-2. Natural everyday hand gestures, pointing, and body expressions (angobhongima) used by non-verbal people.
-3. Lip movements and silently mouthed words (lip-reading).
-4. Facial expressions and head movements.
-
-Rules:
-- Determine the clearest, most natural English word, phrase, or sentence the person is expressing across the whole motion (for example: "Good morning", "Hello", "Thank you", "What is your name?", "I have a fever", "Please give me water").
-- Always give your best helpful interpretation rather than refusing or saying the signing is unclear.
-- Translate that exact meaning naturally into "{target}" using the native script of "{target}" (e.g., বাংলা for Bengali, देवनागरी for Hindi/Marathi, தமிழ் for Tamil, తెలుగు for Telugu, English for English).
+Strict Output Rules:
+- NEVER output just a single word like "Hello" or "Hi".
+- Always write at least 2 to 3 complete, natural sentences (varying naturally in length) that clearly express the person's full intent, request, or feeling shown in the video.
+- Translate that complete message accurately into "{target}" using the native script of "{target}" (e.g., বাংলা for Bengali, देवनागरी for Hindi/Marathi, தமிழ் for Tamil, తెలుగు for Telugu, English for English).
 - Return strictly valid JSON with exactly two keys:
-  {{"english": "<recognized English meaning>", "translated": "<accurate translation in {target}>"}}"""
+  {{"english": "<2-3 sentence English message>", "translated": "<complete 2-3 sentence translation in {target}>"}}"""
 
             last_error = None
             for candidate in self._candidate_models():

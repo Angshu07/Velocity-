@@ -63,6 +63,7 @@ export default function WorkspaceScreen({
   const [expirySeconds, setExpirySeconds] = useState(3600);
   const [loadingPresignedId, setLoadingPresignedId] = useState(null);
   const [syncingHistory, setSyncingHistory] = useState(false);
+  const [langPickerTurnId, setLangPickerTurnId] = useState(null);
 
   const fileInputRef = useRef(null);
   const threadEndRef = useRef(null);
@@ -186,6 +187,7 @@ export default function WorkspaceScreen({
         translationStatus: 'done',
         statusDetail: '',
         translatedText: transRes.translatedText || 'No translation text returned.',
+        lockedSourceText: transRes.englishText || transRes.translatedText || '',
         englishNote:
           !targetLanguage.toLowerCase().startsWith('english') &&
           transRes.englishText &&
@@ -209,35 +211,45 @@ export default function WorkspaceScreen({
     }
   }
 
-  async function handleRetranslateTurn(turn) {
+  async function handleRetranslateTurn(turn, nextLangOverride = null) {
     if (!turn?.bareObjectName || isProcessing) return;
+    const chosenLang = nextLangOverride || targetLanguage;
+    const chosenMeta = getLanguageMeta(chosenLang);
     const activeUserId = (user?.userId || 'velocity_user').trim();
+    const lockedSource = turn.lockedSourceText || turn.englishNote || turn.translatedText || '';
+
+    if (nextLangOverride) {
+      handleLanguageSelect(nextLangOverride);
+      setLangPickerTurnId(null);
+    }
     setIsProcessing(true);
 
     onUpdateTurn(activeChat.id, turn.id, {
       translationStatus: 'translating',
-      statusDetail: `Translating to ${langMeta.shortLabel}...`,
+      statusDetail: `Translating this exact message to ${chosenMeta.shortLabel}...`,
       errorMessage: '',
     });
 
     try {
       const transRes = await translateUploadedVideo(
         turn.bareObjectName,
-        targetLanguage,
-        activeUserId
+        chosenLang,
+        activeUserId,
+        lockedSource
       );
       onUpdateTurn(activeChat.id, turn.id, {
         translationStatus: 'done',
         statusDetail: '',
         translatedText: transRes.translatedText || turn.translatedText,
+        lockedSourceText: lockedSource || transRes.englishText || turn.translatedText,
         englishNote:
-          !targetLanguage.toLowerCase().startsWith('english') &&
-          transRes.englishText &&
-          transRes.englishText !== transRes.translatedText
-            ? transRes.englishText
+          !chosenLang.toLowerCase().startsWith('english') &&
+          (lockedSource || transRes.englishText) &&
+          (lockedSource || transRes.englishText) !== transRes.translatedText
+            ? lockedSource || transRes.englishText
             : '',
-        language: targetLanguage,
-        languageLabel: langMeta.shortLabel,
+        language: chosenLang,
+        languageLabel: chosenMeta.shortLabel,
       });
     } catch (err) {
       onUpdateTurn(activeChat.id, turn.id, {
@@ -245,7 +257,7 @@ export default function WorkspaceScreen({
         statusDetail: '',
         errorMessage:
           err?.message ||
-          'Re-translation failed (note: re-upload video if backend overwrote stored object).',
+          'Re-translation failed. Please try again.',
       });
     } finally {
       setIsProcessing(false);
@@ -360,7 +372,7 @@ export default function WorkspaceScreen({
     .join('');
 
   return (
-    <div className="bg-background text-on-background font-body min-h-screen flex">
+    <div className="bg-background text-on-background font-body h-screen overflow-hidden flex">
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
         <div
@@ -369,10 +381,10 @@ export default function WorkspaceScreen({
         />
       )}
 
-      {/* Left Collapsible Sidebar (Slide-out drawer on mobile, persistent on desktop) */}
+      {/* Left Fixed Sidebar (Slide-out drawer on mobile, fixed full-height on desktop) */}
       <aside
         aria-label="Translation history and navigation"
-        className={`fixed inset-y-0 left-0 z-50 w-72 lg:static lg:translate-x-0 lg:flex min-h-screen bg-surface border-r border-outline flex flex-col justify-between p-gutter-md transition-transform duration-surface-enter ease-surface-enter ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 lg:static lg:translate-x-0 lg:flex h-screen bg-surface border-r border-outline flex flex-col justify-between p-gutter-md transition-transform duration-surface-enter ease-surface-enter ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -549,9 +561,9 @@ export default function WorkspaceScreen({
       </aside>
 
       {/* Main Workspace Column */}
-      <div className="flex-1 min-w-0 min-h-screen flex flex-col">
+      <div className="flex-1 min-w-0 h-screen flex flex-col overflow-hidden">
         {/* Top Workspace Bar */}
-        <header className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-outline px-page-margin sm:px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+        <header className="shrink-0 z-20 bg-background/95 backdrop-blur border-b border-outline px-page-margin sm:px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm min-w-0">
             <button
               type="button"
@@ -562,6 +574,17 @@ export default function WorkspaceScreen({
               <span className="material-symbols-outlined text-xl" aria-hidden="true">
                 menu
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('landing')}
+              aria-label="Back to Home"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-md bg-surface text-on-surface-muted hover:text-on-surface border border-outline hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change shrink-0"
+            >
+              <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                arrow_back
+              </span>
+              <span className="font-label text-label-md hidden sm:inline">Back</span>
             </button>
             <h1 className="font-title text-title-lg text-on-background truncate">
               {activeChat?.title || 'New Translation Chat'}
@@ -653,8 +676,9 @@ export default function WorkspaceScreen({
           </div>
         </header>
 
-        {/* Center Conversation Thread */}
-        <main className="flex-1 max-w-4xl w-full mx-auto px-page-margin sm:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+        {/* Center Conversation Thread (Scrolls independently while sidebar & composer stay fixed) */}
+        <main className="flex-1 overflow-y-auto">
+          <div className="max-w-4xl w-full mx-auto px-page-margin sm:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
           {/* Compact 3-Step Visual Hint Chip Bar */}
           <div className="flex flex-wrap items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface/70 border border-outline">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface">
@@ -947,7 +971,7 @@ export default function WorkspaceScreen({
                             </span>
                           </button>
 
-                          {turn.bareObjectName && turn.language !== targetLanguage ? (
+                          {turn.bareObjectName && turn.language !== targetLanguage && (
                             <button
                               type="button"
                               onClick={() => handleRetranslateTurn(turn)}
@@ -961,10 +985,14 @@ export default function WorkspaceScreen({
                                 Translate to {langMeta.shortLabel}
                               </span>
                             </button>
-                          ) : (
+                          )}
+
+                          <div className="relative inline-flex items-center">
                             <button
                               type="button"
-                              onClick={() => document.getElementById('topLangSelect')?.focus()}
+                              onClick={() =>
+                                setLangPickerTurnId((prev) => (prev === turn.id ? null : turn.id))
+                              }
                               className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-md bg-surface-container text-on-surface border border-outline hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change"
                             >
                               <span className="material-symbols-outlined text-xl" aria-hidden="true">
@@ -972,7 +1000,34 @@ export default function WorkspaceScreen({
                               </span>
                               <span className="font-label text-label-md">Change Language</span>
                             </button>
-                          )}
+
+                            {langPickerTurnId === turn.id && (
+                              <select
+                                aria-label="Choose language for this message"
+                                defaultValue=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    handleRetranslateTurn(turn, e.target.value);
+                                  }
+                                }}
+                                className="ml-2 min-h-[48px] px-3 py-2 rounded-md bg-surface-container text-on-surface border border-primary font-label text-label-md focus:outline-none cursor-pointer"
+                              >
+                                <option value="" disabled>
+                                  Pick language...
+                                </option>
+                                {FEATURED_LANGUAGES.map((l) => (
+                                  <option key={l.value} value={l.value}>
+                                    {l.label}
+                                  </option>
+                                ))}
+                                {EXTRA_LANGUAGES.map((l) => (
+                                  <option key={l.value} value={l.value}>
+                                    {l.label}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                         </footer>
                       </>
                     )}
@@ -983,10 +1038,11 @@ export default function WorkspaceScreen({
           })}
 
           <div ref={threadEndRef} />
+          </div>
         </main>
 
         {/* Bottom Composer / Upload Bar (Thumb-friendly mobile dock) */}
-        <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-outline px-page-margin sm:px-gutter-lg py-gutter-md">
+        <div className="shrink-0 z-20 bg-background/95 backdrop-blur border-t border-outline px-page-margin sm:px-gutter-lg py-gutter-md">
           <div className="max-w-4xl mx-auto bg-surface border border-outline-strong rounded-xl p-3 flex flex-col gap-3">
             {bannerError && (
               <div className="px-3 py-2 rounded-md bg-error-container text-on-error-container border border-error/40 font-body text-body-md flex items-center justify-between gap-2">
