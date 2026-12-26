@@ -13,9 +13,9 @@ class GeminiISLTranslator:
     """
 
     def __init__(self, model: str, api_key: str, project: str, location: str):
-        self.model = (model or "gemini-helium").strip()
+        self.model = (model or "gemini-3.6-flash").strip()
         fast_http = types.HttpOptions(
-            timeout=45000,
+            timeout=90000,
             retry_options=types.HttpRetryOptions(
                 attempts=1,
             ),
@@ -35,21 +35,25 @@ class GeminiISLTranslator:
     def _candidate_models(self):
         models = []
         for m in (
+            "gemini-3.6-flash",
+            "gemini-3.5-flash",
             self.model,
+            "gemini-3.5-flash-lite",
             "gemini-4-helium",
-            "gemini-4-carbon",
-            "gemini-4-hydrogen",
         ):
             if m and m not in models:
                 models.append(m)
         return models
 
     def _build_gen_config(self, candidate: str, json_mode: bool = False):
-        kwargs = {"temperature": 0.2}
+        kwargs = {
+            "temperature": 0.1,
+            "media_resolution": types.MediaResolution.MEDIA_RESOLUTION_LOW,
+        }
         if json_mode:
             kwargs["response_mime_type"] = "application/json"
         if any(k in candidate.lower() for k in ("helium", "carbon", "neon", "hydrogen")):
-            kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="MEDIUM")
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="LOW")
         return types.GenerateContentConfig(**kwargs)
 
     def translate_text_with_gemini(self, english_text: str, target_language: str) -> str:
