@@ -32,7 +32,7 @@ The backend is built with Python and FastAPI, using Gemini for video understandi
 - **Text-to-Speech:** Generate speech audio using Edge TTS.
 - **Audio Streaming:** Return generated audio through a FastAPI streaming response.
 - **Object Storage:** Store user videos and associated metadata using MinIO.
-- **Authentication:** Supabase-based email OTP and token authentication operations.
+- **Authentication:** Supabase-based email and password authentication, including registration, sign-in, token validation, token refresh, and sign-out.
 - **Presigned URLs:** Generate temporary URLs for accessing stored objects.
 - **Observability:** Application instrumentation using Logfire.
 
@@ -127,21 +127,34 @@ Velocity-/
 
 ### 1. User Authentication
 
-The application uses Supabase authentication operations for:
-- Email OTP sign-up initiation.
-- Password-based sign-in.
-- OTP verification service operation.
-- Access-token validation.
-- Token refresh.
-- Sign-out.
+The application uses Supabase Authentication with a traditional email and password authentication flow.
 
-The OTP verification service exists, but its HTTP route still needs to be exposed.
+The authentication system supports:
+
+- **User Registration:** Create a new account using an email address and password.
+- **User Sign-in:** Authenticate existing users using their email and password.
+- **Access Token:** Generate an authentication token after successful sign-in.
+- **Token Validation:** Validate access tokens before allowing access to protected resources.
+- **Token Refresh:** Refresh expired access tokens using a refresh token.
+- **Sign-out:** Sign out the authenticated user and terminate the current session.
+
+The authentication flow does not require OTP verification for normal registration or login.
+
+**Authentication Workflow:**
+
+1. The user registers using an email address and password.
+2. Supabase creates the user account.
+3. The user signs in using the registered credentials.
+4. Supabase returns access and refresh tokens.
+5. The frontend uses the access token when accessing protected backend endpoints.
+6. The backend validates the token before processing authenticated requests.
 
 ### 2. Video Upload
 
 The frontend uploads a video using multipart form data.
 
 The backend:
+
 1. Receives the uploaded file.
 2. Identifies the user.
 3. Uploads the video to MinIO.
@@ -158,6 +171,7 @@ The current object naming convention is:
 The backend retrieves the uploaded video from MinIO.
 
 The video is:
+
 1. Read as binary data.
 2. Encoded into Base64.
 3. Sent to the configured Gemini model.
@@ -238,7 +252,7 @@ source .venv/bin/activate
 uv pip install -r requierment.txt
 ```
 
-**Dependency note:** The authentication source imports Supabase, so ensure the Supabase SDK is installed. The dependency file should explicitly include it. Pydantic `EmailStr` support may also require `email-validator`.
+**Dependency note:** The authentication source imports Supabase, so ensure the Supabase SDK is installed. Pydantic `EmailStr` support may also require `email-validator`.
 
 ### 4. Configure Environment Variables
 
@@ -272,6 +286,7 @@ SIGN_SPEAK_URL_ENDPOINT=your-sign-speak-endpoint
 ```
 
 **Important:**
+
 - Replace all placeholder values with your own credentials.
 - Do not commit `.env` to GitHub.
 - `DATABASE_URL` is currently used as the MinIO endpoint, despite its name.
@@ -348,11 +363,11 @@ http://localhost:8000
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/v1/auth/sign_up` | Initiate email OTP sign-up |
-| POST | `/api/v1/auth/sing_in` | Sign in using credentials |
+| POST | `/api/v1/auth/sign_up` | Register a user using email and password |
+| POST | `/api/v1/auth/sing_in` | Sign in using email and password |
 | GET | `/api/v1/auth/profile` | Retrieve authenticated user profile |
 | POST | `/api/v1/auth/refresh_token` | Refresh authentication tokens |
-| DELETE | `/api/v1/auth/sing_out` | Sign out |
+| DELETE | `/api/v1/auth/sing_out` | Sign out the authenticated user |
 
 ### Video and Database APIs
 
@@ -364,7 +379,7 @@ http://localhost:8000
 | POST | `/api/v1/Home/get_presigned_url` | Generate a presigned object URL |
 | POST | `/api/v1/Home/voice_translater` | Generate and stream speech audio |
 
-> Endpoint spellings above match the current source code, including `sing_in` and `vidieo_translater`.
+> Endpoint spellings above match the documented source-code names, including `sing_in` and `vidieo_translater`.
 
 ### Video Upload Example
 
@@ -453,6 +468,7 @@ defult/
 ```
 
 The application also defines metadata fields for:
+
 - User ID
 - Video ID
 - Translated text
@@ -522,7 +538,12 @@ http://localhost:8000/docs
 
 Recommended test coverage:
 
-- Authentication and OTP verification.
+- Email and password registration.
+- Email and password sign-in.
+- Invalid email and password handling.
+- Access-token validation.
+- Refresh-token functionality.
+- User sign-out.
 - Video upload and retrieval.
 - MinIO object permissions.
 - Gemini video processing.
@@ -535,8 +556,9 @@ Recommended test coverage:
 
 Velocity is an evolving prototype. The following items need attention before production deployment:
 
-- OTP verification needs a dedicated HTTP endpoint.
-- Sign-in request schema needs a password field.
+- Email and password authentication needs complete integration testing.
+- Password validation and secure error handling must be enforced.
+- Protected endpoints must validate Supabase access tokens.
 - File operations need verified user authorization.
 - Translation metadata must not overwrite original video data.
 - MinIO object listing needs a proper list response.
@@ -562,7 +584,7 @@ Before production deployment:
 
 ## Roadmap
 
-- [ ] Complete Supabase OTP authentication flow.
+- [ ] Complete Supabase email and password authentication.
 - [ ] Add request and response schemas for all APIs.
 - [ ] Implement secure user-scoped file access.
 - [ ] Fix translation metadata storage.
