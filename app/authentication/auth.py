@@ -2,6 +2,8 @@ from fastapi import HTTPException
 from app.utils.helper import UserConfig
 from supabase import create_client, Client
 import logfire
+from supabase import create_client, Client
+from app.utils.helper import UserConfig
 
 
 class Authentication:
