@@ -132,10 +132,12 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             text=string_respones,
             target_lang=language_to_translate
         )
+        anguage_base64_encoded = base64.b64encode(
+            translated_respones.encode("utf8")).decode("utf-8")
         minio_service.upload_file_metadata(
             user_id=user_id,
             file_name=object_name,
-            translated_text=translated_respones,
+            translated_text=anguage_base64_encoded,
             file_data=io.BytesIO(b""),
             file_length=0
         )
