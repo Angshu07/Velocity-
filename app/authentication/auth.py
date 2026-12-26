@@ -1,8 +1,6 @@
-from pydantic import Strict
-from pydantic import EmailStr
-from app.utils.helper import UserConfig
-from supabase import create_client, Client
 import logfire
+from supabase import create_client, Client
+from app.utils.helper import UserConfig
 
 
 class Authentication:
@@ -29,7 +27,7 @@ class Authentication:
             return respones
         except Exception as error:
             logfire.exception(f"Error while signing up user: {error}")
-            raise Exception(f"Error while signing up user: {error}")
+            raise Exception(f"Error while signing up user")
 
     def singin_user(self, user: UserConfig):
         """
@@ -46,7 +44,7 @@ class Authentication:
             return auth_respones.user.id
         except Exception as error:
             logfire.exception(f"Error while signing in user: {error}")
-            raise Exception(f"Error while signing in user: {error}")
+            raise Exception(f"Error while signing in user")
 
     def singout_user(self):
         """
@@ -57,4 +55,4 @@ class Authentication:
             logfire.info("User signed out successfully.")
         except Exception as error:
             logfire.exception(f"Error while signing out user: {error}")
-            raise Exception(f"Error while signing out user: {error}")
+            raise Exception(f"Error while signing out user")

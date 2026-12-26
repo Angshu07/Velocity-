@@ -63,10 +63,11 @@ def get_user_data(user_id: str):
             }
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while retrieving user data: {error}")
+        logfire.exceptions(
+            f"Error while retrieving user data please try again later")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while retrieving user data: {error}"
+            detail=f"Error while retrieving user data please try again later"
         )
 
 
@@ -101,10 +102,10 @@ def vidieo_upload(user_identification: str = str, file: UploadFile = File(...)):
         )
     except HTTPException as error:
         logfire.exceptions(
-            f"Error while processing video translation: {error}")
+            f"Error while processing video translation:{error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while processing video translation: {error}"
+            detail=f"Error while processing video translationplease try again later"
         )
 
 
@@ -149,7 +150,8 @@ def vidieo_tranlater(object_name: str, language_to_translate: str, user_id: str)
             }
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while translating video: {error}")
+        logfire.exceptions(
+            f"Error while translating video: {error}")
         return JSONResponse(
             status_code=error.status_code,
             detail=f"Error while translating video please try again later"
@@ -190,8 +192,9 @@ def get_presigned_url(object_name: str, expiration_time: int):
             }
         )
     except HTTPException as error:
-        logfire.exceptions(f"Error while generating presigned URL: {error}")
+        logfire.exceptions(
+            f"Error while generating presigned URL :{error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while generating presigned URL: {error}"
+            detail=f"Error while generating presigned URL please try again later"
         )

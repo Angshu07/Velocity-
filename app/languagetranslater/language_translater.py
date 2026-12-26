@@ -17,5 +17,5 @@ class LanguageTranslater:
             logfire.info("language tranlated sucessfully")
             return translated.translate(text=text)
         except Exception as error:
-            logfire.exception("Can't tranlate language")
-            raise Exception(f"Error while translating text: {error}")
+            logfire.exception(f"Can't tranlate language:{error}")
+            raise Exception(f"Error while translating text")

@@ -66,7 +66,7 @@ class MinioStorageService:
             return response.read()
         except Exception as error:
             logfire.exception(f"Error reading file bytes: {error}")
-            raise Exception(f"Error while reading file bytes: {error}")
+            raise Exception(f"Error while reading file bytes")
         finally:
             response.close()
             response.release_conn()

@@ -35,10 +35,11 @@ def sing_up(use: UserConfig):
             }
         )
     except HTTPException as error:
-        logfire.exception(f"Error while signing up user: {error}")
+        logfire.exception(
+            f"Error while signing up user:{error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while signing up user: {error}"
+            detail=f"Error while signing up user please try again later"
         )
 
 
@@ -57,10 +58,11 @@ def sing_in(use: UserConfig):
             }
         )
     except HTTPException as error:
-        logfire.exception(f"Error while signing in user: {error}")
+        logfire.exception(
+            f"Error while signing in user :{error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while signing in user: {error}"
+            detail=f"Error while signing in userplease try again later"
         )
 
 
@@ -76,8 +78,9 @@ def sing_out():
             status_code=307
         )
     except HTTPException as error:
-        logfire.exception(f"Error while signing out user: {error}")
+        logfire.exception(
+            f"Error while signing out user:{error}")
         return JSONResponse(
             status_code=error.status_code,
-            detail=f"Error while signing out user: {error}"
+            detail=f"Error while signing out user please try again later"
         )
