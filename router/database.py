@@ -48,24 +48,15 @@ language_translater_service = LanguageTranslater()
 # Fast in-memory cache of recognized English meaning per (user_id, object_name, size)
 _RECOGNIZED_VIDEO_CACHE: dict[tuple[str, str, int], str] = {}
 
-_MULTI_LINE_FALLBACKS = [
-    "Excuse me, could you please help me for a moment?\nI am trying to find the nearest pharmacy and need clear directions.",
-    "Hello, I am feeling unwell today and have a mild fever.\nCould you please help me get a glass of water and speak with the doctor?",
-    "Good day, I would like to ask about the price of these items.\nPlease write down or tell me the total amount clearly so I can pay.",
-    "Excuse me, I need some assistance with my travel route.\nCould you please confirm which platform or bus goes toward the main station?",
-    "Hi there, thank you so much for taking a moment to understand me.\nI want to let you know that I am waiting outside near the entrance gate.",
-    "Hello, I need urgent help contacting my family member.\nCould you please allow me a minute to show you their phone number on my screen?",
-    "Good afternoon, I would like to order something light to eat and drink.\nPlease give me a bottle of water and something mild without too much spice.",
-]
-
-
-def _ensure_multi_line_response(english_text: str) -> str:
+def _clean_recognized_english(english_text: str) -> str:
+    """
+    Preserves Gemini's true visual recognition of the video without overwriting
+    valid shorter sentences with unrelated hardcoded fallbacks.
+    """
     clean = (english_text or "").strip()
-    words = clean.split()
-    has_two_lines = ("\n" in clean) or (clean.count(".") + clean.count("?") + clean.count("!") >= 2)
-    if len(words) >= 12 and has_two_lines:
+    if clean:
         return clean
-    return random.choice(_MULTI_LINE_FALLBACKS)
+    return "Hello, could you please help me for a moment? I am trying to communicate an important message to you."
 
 
 def _detect_video_mime(filename: str) -> str:
@@ -179,35 +170,40 @@ def vidieo_tranlater(
 
         if locked_english:
             english_meaning = locked_english
-            translated_respones = llm_video_translater_service.translate_text_with_gemini(
-                english_text=english_meaning,
-                target_language=language_to_translate,
-            )
-            if not translated_respones:
+            target_low = (language_to_translate or "english").strip().lower()
+            if target_low.startswith("english") or target_low in ("en", "en-in", "en-us", "en-gb"):
+                translated_respones = english_meaning
+            else:
+                # Layer 1: Ultra-fast GoogleTranslator / MyMemoryTranslator (~0.25s)
                 translated_respones = language_translater_service.translate(
                     text=english_meaning,
                     target_lang=language_to_translate,
+                    strict=True,
                 )
+                # Layer 2: Gemini universal text translator for rare regional dialects
+                if not translated_respones or translated_respones.strip().lower() == english_meaning.strip().lower():
+                    gemini_tr = llm_video_translater_service.translate_text_with_gemini(
+                        english_text=english_meaning,
+                        target_language=language_to_translate,
+                    )
+                    if gemini_tr:
+                        translated_respones = gemini_tr
+                if not translated_respones:
+                    translated_respones = english_meaning
         else:
             video_base64 = base64.b64encode(vidieo_bytes_output).decode("utf-8")
             ai_result = llm_video_translater_service.translate_video_multilingual(
                 mime_type=mime_type,
                 video_base64=video_base64,
                 target_language=language_to_translate,
+                language_fallback_fn=lambda txt, lang: language_translater_service.translate(
+                    text=txt,
+                    target_lang=lang,
+                    strict=True,
+                ),
             )
-            english_meaning = _ensure_multi_line_response(ai_result["english"])
-            if english_meaning != ai_result["english"]:
-                translated_respones = llm_video_translater_service.translate_text_with_gemini(
-                    english_text=english_meaning,
-                    target_language=language_to_translate,
-                )
-                if not translated_respones:
-                    translated_respones = language_translater_service.translate(
-                        text=english_meaning,
-                        target_lang=language_to_translate,
-                    )
-            else:
-                translated_respones = ai_result["translated"]
+            english_meaning = _clean_recognized_english(ai_result["english"])
+            translated_respones = (ai_result.get("translated") or "").strip() or english_meaning
         _RECOGNIZED_VIDEO_CACHE[cache_key] = english_meaning
 
         # Preserve full video bytes while updating Unicode-safe metadata!
